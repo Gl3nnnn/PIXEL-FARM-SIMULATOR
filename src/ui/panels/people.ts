@@ -1,5 +1,6 @@
 import { audio } from '../../systems/audio';
 import { NPC_MAX_HEARTS, npcScheduleLabel } from '../../systems/npcs';
+import { ITEMS } from '../../data/definitions';
 import type { UIContext } from '../context';
 import { button, el, pill, progressBar, section } from '../uiKit';
 
@@ -50,6 +51,11 @@ export function renderPeople(ctx: UIContext, root: HTMLElement): void {
       tags.appendChild(pill(npcScheduleLabel(entry.npc)));
       const heartEvents = entry.record.heartEvents?.length ?? 0;
       tags.appendChild(pill(`Heart events ${heartEvents}/5`, heartEvents >= 5 ? 'good' : ''));
+      const loves = entry.npc.loves
+        .map((itemId) => ITEMS[itemId]?.name)
+        .filter((name): name is string => Boolean(name))
+        .slice(0, 2);
+      if (loves.length > 0) tags.appendChild(pill(`Loves ${loves.join(', ')}`, 'gold'));
       tags.appendChild(
         pill(
           entry.available ? 'Visiting now' : entry.reason,

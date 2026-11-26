@@ -256,7 +256,7 @@ export function renderAlmanac(ctx: UIContext, root: HTMLElement): void {
           cell.appendChild(el('span', 'hint', def?.name ?? item.itemId));
           if (item.qualities.length > 0) {
             const stamps = el('div', 'tag-row');
-            for (const quality of ['normal', 'silver', 'gold'] as const) {
+            for (const quality of ['normal', 'silver', 'gold', 'iridium'] as const) {
               if (item.qualities.includes(quality)) {
                 stamps.appendChild(pill(quality === 'normal' ? 'Base' : quality, quality));
               }

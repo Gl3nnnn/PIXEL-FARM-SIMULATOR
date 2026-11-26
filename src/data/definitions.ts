@@ -24,6 +24,7 @@ import type {
   Settings,
   SkillKey,
   ToolDef,
+  ArmorDef,
   UpgradeDef,
   WeaponDef,
   Weather
@@ -35,7 +36,7 @@ export const WORLD_H = 48;
 export const DAYS_PER_SEASON = 28;
 export const START_MINUTE = 6 * 60;
 export const MINUTES_PER_REAL_SECOND = 3;
-export const CURRENT_SAVE_VERSION = 16;
+export const CURRENT_SAVE_VERSION = 20;
 
 export const SEASONS: Season[] = ['spring', 'summer', 'fall', 'winter'];
 export const SKILLS = ['farming', 'animal', 'crafting', 'business', 'fishing', 'mining'] as const;
@@ -60,8 +61,8 @@ export const WEATHER_INFO: Record<Weather, { name: string; icon: string }> = {
   fog: { name: 'Fog', icon: '≋' }
 };
 
-export const QUALITY_MULTIPLIER = { normal: 1, silver: 1.3, gold: 1.75 } as const;
-export const QUALITY_LABEL = { normal: '', silver: 'Silver', gold: 'Gold' } as const;
+export const QUALITY_MULTIPLIER = { normal: 1, silver: 1.3, gold: 1.75, iridium: 2.4 } as const;
+export const QUALITY_LABEL = { normal: '', silver: 'Silver', gold: 'Gold', iridium: 'Iridium' } as const;
 
 export const DEFAULT_SETTINGS: Settings = { music: false, sfx: true, volume: 0.5 };
 
@@ -173,6 +174,17 @@ export const WEAPONS: WeaponDef[] = [
   { id: 'iron_sword', name: 'Iron Sword', damage: 6, price: 1200, unlockLevel: 3, desc: 'A plain, dependable blade for the upper floors.', color: 0xb8c0c8 },
   { id: 'steel_sword', name: 'Steel Sword', damage: 10, price: 3000, unlockLevel: 5, desc: 'Cuts through the dark like a lantern.', color: 0xd8e0e8 },
   { id: 'crystal_sword', name: 'Crystal Sword', damage: 16, price: 7000, unlockLevel: 8, desc: 'A humming blade found deep beneath the valley.', color: 0x9ad8f0 }
+];
+
+/**
+ * Armour worn beneath the farm clothes. Each piece turns aside a share of a
+ * monster's blow, so a deeper floor is survivable without a better sword.
+ */
+export const ARMORS: ArmorDef[] = [
+  { id: 'farm_clothes', name: 'Farm Clothes', defense: 0, price: 0, unlockLevel: 1, desc: 'Patched work clothes. No protection at all.', color: 0xa8896a },
+  { id: 'leather_vest', name: 'Leather Vest', defense: 2, price: 900, unlockLevel: 2, desc: 'Thick hide that shrugs off a slime slap.', color: 0x8a6a3a },
+  { id: 'chain_mail', name: 'Chain Mail', defense: 5, price: 2400, unlockLevel: 4, desc: 'Rings of iron that turn a claw aside.', color: 0x9aa4ac },
+  { id: 'crystal_mail', name: 'Crystal Mail', defense: 9, price: 6200, unlockLevel: 7, desc: 'Humming plates cut from the deep rock.', color: 0x9ad8f0 }
 ];
 
 /** Monsters that roam the lower mine floors. */
@@ -1376,7 +1388,13 @@ export const NPCS: Record<string, NpcDef> = {
     loves: ['sunflowers', 'jam', 'koi'], likes: ['strawberries', 'cabbage', 'grilled_fish'], hates: ['stone', 'truffle'],
     lines: ['The flowers are waking up.', 'A farm always smells like possibility.', 'Have you seen the pond in the morning light?'],
     heartLines: ['Mira smiles when you arrive.', 'Mira saves you a flower from her cart.', 'Mira tells you about her dream garden.', 'Mira asks if you would walk with her at sunset.', 'Mira says the farm feels like home when you are here.'],
-    desc: 'A gentle florist who visits the farm to sketch wildflowers.'
+    desc: 'A gentle florist who visits the farm to sketch wildflowers.',
+    seasonLines: {
+      spring: 'Mira is arranging the first spring bouquets.',
+      summer: 'Mira says the bees are drunk on clover this year.',
+      fall: 'Mira is drying seed heads for next spring.',
+      winter: 'Mira is indoors, dreaming of colour.'
+    }
   },
   rowan: {
     id: 'rowan', name: 'Rowan', role: 'Carpenter', birthdaySeason: 'summer', birthdayDay: 8,
@@ -1384,7 +1402,13 @@ export const NPCS: Record<string, NpcDef> = {
     loves: ['bread', 'cheese', 'iron_ore'], likes: ['stone', 'copper_ore', 'corn'], hates: ['jam', 'sunflowers'],
     lines: ['That fence could use a stronger joint.', 'Good timber makes a good farm.', 'I like the sound of a hammer at dawn.'],
     heartLines: ['Rowan nods approvingly at your work.', 'Rowan offers to fix a loose hinge.', 'Rowan shows you a sketch for a shared porch.', 'Rowan admits he looks forward to your visits.', 'Rowan says he would build a home anywhere with you.'],
-    desc: 'A practical carpenter with sawdust on his sleeves.'
+    desc: 'A practical carpenter with sawdust on his sleeves.',
+    seasonLines: {
+      spring: 'Rowan is repairing storm fences.',
+      summer: 'Rowan says dry timber splits cleanest.',
+      fall: 'Rowan is stacking firewood by every door.',
+      winter: 'Rowan keeps a kettle on for anyone who visits.'
+    }
   },
   tessa: {
     id: 'tessa', name: 'Tessa', role: 'Rancher', birthdaySeason: 'fall', birthdayDay: 22,
@@ -1392,7 +1416,13 @@ export const NPCS: Record<string, NpcDef> = {
     loves: ['wool', 'milk', 'pumpkin_pie'], likes: ['egg', 'cheese', 'truffle'], hates: ['fish_stew', 'gem'],
     lines: ['Your animals look well cared for.', 'A happy cow gives the best milk.', 'The barn is my favourite place.'],
     heartLines: ['Tessa gives you a warm grin.', 'Tessa shares her grandmother\'s recipe.', 'Tessa asks for your opinion on a new calf name.', 'Tessa saves you a seat by the barn fire.', 'Tessa says she cannot imagine a better partner.'],
-    desc: 'A cheerful rancher who knows every animal by name.'
+    desc: 'A cheerful rancher who knows every animal by name.',
+    seasonLines: {
+      spring: 'Tessa is helping a new calf find its legs.',
+      summer: 'Tessa says the herd is thriving in the warm air.',
+      fall: 'Tessa is putting up hay for the cold months.',
+      winter: 'Tessa keeps the barn warm and the water thawed.'
+    }
   },
   orin: {
     id: 'orin', name: 'Orin', role: 'Angler', birthdaySeason: 'winter', birthdayDay: 5,
@@ -1400,7 +1430,13 @@ export const NPCS: Record<string, NpcDef> = {
     loves: ['catfish', 'salmon', 'golden_carp'], likes: ['bait', 'grilled_fish', 'fish_stew'], hates: ['wool', 'pumpkin_pie'],
     lines: ['The pond is quiet today.', 'A patient angler always eats well.', 'Did you see the ripple by the reeds?'],
     heartLines: ['Orin shares a fishing spot.', 'Orin teaches you a new knot.', 'Orin tells a tall tale about a golden carp.', 'Orin calls you a true angler.', 'Orin says you are the best fishing partner he has had.'],
-    desc: 'A quiet angler who visits the pond and trades fishing stories.'
+    desc: 'A quiet angler who visits the pond and trades fishing stories.',
+    seasonLines: {
+      spring: 'Orin says the pond has just started waking up.',
+      summer: 'Orin is after the big carp that sits in the warm shallows.',
+      fall: 'Orin says the fish are feeding hard before the cold.',
+      winter: 'Orin is drilling a hole in the ice, patient as ever.'
+    }
   },
   june: {
     id: 'june', name: 'June', role: 'Artist', birthdaySeason: 'spring', birthdayDay: 26,
@@ -1408,7 +1444,13 @@ export const NPCS: Record<string, NpcDef> = {
     loves: ['truffle_oil', 'pumpkin_pie', 'gem'], likes: ['sunflowers', 'koi', 'cloth'], hates: ['stone', 'feed'],
     lines: ['The light is perfect right now.', 'I am painting the farm from memory.', 'Every season is a different palette.'],
     heartLines: ['June shows you a tiny sketch.', 'June asks to paint your portrait.', 'June gives you a hand-made card.', 'June calls you her favourite subject.', 'June says your farm is her favourite place to paint.'],
-    desc: 'A dreamy artist who paints the farm through the seasons.'
+    desc: 'A dreamy artist who paints the farm through the seasons.',
+    seasonLines: {
+      spring: 'June is painting the orchard in blossom.',
+      summer: 'June is chasing the long golden light.',
+      fall: 'June says the leaf colours are the best in years.',
+      winter: 'June is working from sketches by the fire.'
+    }
   }
 };
 

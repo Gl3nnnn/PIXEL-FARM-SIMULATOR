@@ -2,6 +2,13 @@ import { ANIMALS, ITEMS } from '../../data/definitions';
 import type { HousingId } from '../../types';
 import { animalTexture } from '../../game/textures';
 import { audio } from '../../systems/audio';
+import {
+  growthStage,
+  patternDef,
+  personalityDef,
+  qualityLabel,
+  traitSellBonus
+} from '../../systems/animalTraits';
 import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
 import {
@@ -28,6 +35,11 @@ const HOME_PANELS: Array<{ id: HousingId; label: string }> = [
 
 function housingLabel(id: HousingId): string {
   return HOME_PANELS.find((home) => home.id === id)?.label ?? id;
+}
+
+/** The 1–5 breeding quality of one animal, clamped for older saves. */
+function pairQualityOf(animal: { quality?: number }): number {
+  return Math.max(1, Math.min(5, Math.round(animal.quality ?? 1)));
 }
 
 export function renderAnimals(ctx: UIContext, root: HTMLElement): void {
@@ -124,7 +136,6 @@ export function renderAnimals(ctx: UIContext, root: HTMLElement): void {
     for (const animal of state.data.animals) {
       const def = ANIMALS[animal.species];
       if (!def) continue;
-      const mature = state.animalMature(animal);
       const row = el('div', 'animal-row');
       const portrait = el('div', 'animal-portrait');
       portrait.appendChild(previewImg(ctx.texture(animalTexture(def.id, 0)), def.name));
@@ -132,10 +143,25 @@ export function renderAnimals(ctx: UIContext, root: HTMLElement): void {
       const info = el('div', 'list-info grow');
       const title = el('div', 'row-title');
       title.appendChild(el('strong', undefined, def.name));
-      if (!mature) title.appendChild(pill(`Baby · ${animal.ageDays}/${def.maturityDays} days`, 'warn'));
+      const stage = growthStage(animal.ageDays, def.maturityDays);
+      if (stage !== 'Adult') {
+        title.appendChild(pill(`${stage} · ${animal.ageDays}/${def.maturityDays} days`, 'warn'));
+      }
       if (animal.productReady) title.appendChild(pill('Product ready', 'good'));
       if (animal.fed) title.appendChild(pill('Fed', 'good'));
       info.appendChild(title);
+
+      const persona = personalityDef(animal.personality ?? 'gentle');
+      const coat = patternDef(animal.pattern ?? 'plain');
+      const quality = Math.max(1, Math.min(5, Math.round(animal.quality ?? 1)));
+      const traits = el('div', 'tag-row');
+      traits.appendChild(pill(persona.name));
+      traits.appendChild(pill(coat.name, coat.rare ? 'gold' : undefined));
+      traits.appendChild(pill(`${qualityLabel(quality)} ★${quality}`, quality >= 4 ? 'good' : undefined));
+      const bonus = traitSellBonus(animal);
+      if (bonus > 0) traits.appendChild(pill(`+${Math.round(bonus * 100)}% goods`, 'good'));
+      info.appendChild(traits);
+
       const bars = el('div', 'mini-bars');
       const happyWrap = el('div', 'mini-stat');
       happyWrap.appendChild(el('span', 'hint', `Happiness ${Math.round(animal.happiness)}`));
@@ -192,7 +218,10 @@ export function renderAnimals(ctx: UIContext, root: HTMLElement): void {
     }
     content.appendChild(listSec);
 
-    const breedSec = section('Breeding', 'Two mature, happy animals + 3 feed = a baby.');
+    const breedSec = section(
+      'Breeding',
+      'Two mature, happy animals + 3 feed = a baby. Quality averages the pair, and a rare coat can pass down.'
+    );
     const speciesWithPairs = Object.values(ANIMALS).filter((def) => {
       const group = state.data.animals.filter((a) => a.species === def.id && state.animalMature(a));
       return group.length >= 2;
@@ -205,6 +234,8 @@ export function renderAnimals(ctx: UIContext, root: HTMLElement): void {
         const group = state.data.animals.filter((a) => a.species === def.id && state.animalMature(a));
         const actions = el('div', 'row-actions');
         actions.appendChild(el('span', 'hint', `${def.name} pair`));
+        const pairQuality = Math.round((pairQualityOf(group[0]) + pairQualityOf(group[1])) / 2);
+        actions.appendChild(pill(`Best ${qualityLabel(pairQuality)}`));
         actions.appendChild(
           button('Breed', {
             small: true,

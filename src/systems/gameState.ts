@@ -53,6 +53,7 @@ import {
   levelFromXp,
   xpProgress
 } from '../data/definitions';
+import { growSoil, isLegendary, legendaryPrize, mutationLabel, mutationValue, rollMutation, soilLift } from '../data/mutations';
 import type {
   ActionResult,
   AnimalSave,
@@ -63,7 +64,9 @@ import type {
   MineNodeSave,
   NpcSave,
   HousingId,
+  LegacyEntrySave,
   MailDef,
+  PlaceSave,
   Quality,
   QuestDef,
   SaveData,
@@ -117,10 +120,46 @@ import {
   weeklyGoalProgress
 } from './engagement';
 import { collectionSetState, collectionTotal, recordCollection } from './collections';
+import {
+  SEASON_TRACK,
+  defaultSeasonTrack,
+  nextSeasonRung,
+  readSeasonTrackRung,
+  seasonTrackFor,
+  seasonTrackPoints
+} from './seasonTrack';
+import {
+  markWorldEventTask,
+  worldEventLine,
+  worldEventReadyCount,
+  worldEventState,
+  worldEventsFor
+} from './worldEvents';
+import { completeOrder, ordersState, ordersReadyCount } from './orders';
+import {
+  defaultLegacy,
+  ensureLegacy,
+  legacyEnergyDiscount,
+  legacyLuckBonus,
+  legacySlots,
+  legacyUnlocked,
+  restartWithLegacy
+} from './legacy';
+import { greetingGift, neighbourFarms, neighbourVisit } from './neighbours';
+import {
+  PLACES,
+  explorePlace as runPlaceTrip,
+  placeById,
+  placeProgress,
+  placeUnlocked
+} from './places';
+import type { PlaceDef, PlaceProgress } from './places';
 import { eligibleFish, selectFish } from './fishing';
 import { MINE_NODE_MAX_HP, mineNodeById, miningLoot, nodeHp } from './mining';
 import {
+  chestReward,
   createMineRun,
+  equippedArmor,
   equippedWeapon,
   generateMineFloor,
   maxMineHp,
@@ -128,7 +167,8 @@ import {
   monsterDamage,
   rockAt,
   rockLoot,
-  weaponById
+  weaponById,
+  armorById
 } from './adventure';
 import type { MineFloorState } from './adventure';
 import {
@@ -144,10 +184,14 @@ import {
   petMood,
   randomChildName
 } from './homestead';
+import { FLOORING, FLOORING_IDS, WALLPAPERS, WALLPAPER_IDS, emptyHouse, roomStyleById } from './roomDecor';
 import {
   birthdayLabel,
   ensureNpcSave,
   friendshipHearts,
+  giftFriendship,
+  giftReaction,
+  giftTier,
   heartEventLine,
   isNpcBirthday,
   npcAvailable,
@@ -157,8 +201,17 @@ import {
   npcWeeklyRequest
 } from './npcs';
 import { clamp, pick, randomInt, tileKey, uid } from './util';
+import {
+  inheritTraits,
+  personalityDef,
+  rollTraits,
+  traitSellBonus
+} from './animalTraits';
 
 export const BASE_CAPACITY = 24;
+
+/** Item types that make a sensible present. Tools and equipment stay on the farm. */
+const GIFTABLE_TYPES = new Set(['crop', 'fish', 'product', 'crafted', 'material', 'ore', 'artifact', 'seed']);
 
 const EMPTY_STATS: Stats = {
   harvests: 0,
@@ -263,7 +316,7 @@ export function createNewSave(): SaveData {
     mineRun: createMineRun(),
     shipping: { items: [] },
     family: { children: [] },
-    house: { furniture: [] },
+    house: emptyHouse(),
     museum: { donated: [], claimed: [] },
     pet: { type: null, name: '', affection: 0, lastPetDay: 0 },
     horseOwned: false,
@@ -273,9 +326,15 @@ export function createNewSave(): SaveData {
     dailyForecast: '',
     daysAway: 0,
     engagement: defaultEngagement(),
+    seasonTrack: defaultSeasonTrack('spring', 1),
+    legacy: defaultLegacy(),
+    neighbourVisits: [],
     lostItems: [],
     summitClaimed: [],
-    evaluation: null
+    evaluation: null,
+    worldEvents: { key: '1-spring-1', claimed: [], baseline: { ...EMPTY_STATS } },
+    orders: { dayKey: '', week: 0, done: [], delivered: 0, earned: 0 },
+    places: { dayKey: '', trips: {} }
   };
 }
 
@@ -303,10 +362,12 @@ export class GameState {
     this.ensureSeasonalBoard();
     this.ensureFestivalDay();
     this.ensureEngagement();
+    ensureLegacy(this.data);
     this.ensureNpcs();
     this.ensureLifeState();
     this.ensureDailyLife();
     this.syncCollectionFromInventory();
+    worldEventsFor(this.data);
   }
 
   private ensureNpcs(): void {
@@ -340,10 +401,14 @@ export class GameState {
     return clamp(this.data.energy, 0, this.maxEnergy());
   }
 
-  /** How much energy an action costs, after professions. */
+  /** How much energy an action costs, after professions and the legacy ledger. */
   energyCost(key: keyof typeof ENERGY_COST): number {
     const base = ENERGY_COST[key] ?? 1;
-    const discount = clamp(this.professionSum('energyCost'), 0, 0.6);
+    const discount = clamp(
+      this.professionSum('energyCost') + legacyEnergyDiscount(this.data.legacy),
+      0,
+      0.6
+    );
     return Math.max(0, Math.floor(base * (1 - discount)));
   }
 
@@ -524,6 +589,92 @@ export class GameState {
     this.emitChange();
     this.emit('forage', { x: spot.x, y: spot.y });
     return { ok: true, message: `Picked ${ITEMS[spot.itemId]?.name ?? 'a wild plant'}.` };
+  }
+
+  // -------------------------------------------------------------- far places
+
+  /** Counts the places read to decide which far place has opened. */
+  private placeProgress(): PlaceProgress {
+    const s = this.data.stats;
+    return {
+      daysPlayed: s.daysPlayed,
+      harvests: s.harvests,
+      rocksMined: s.rocksMined,
+      fishCaught: s.fishCaught,
+      artifactsFound: s.artifactsFound,
+      monstersDefeated: s.monstersDefeated
+    };
+  }
+
+  /** The trips record, rolled forward when the date changes. */
+  private placesFor(): PlaceSave {
+    if (!this.data.places || typeof this.data.places !== 'object') {
+      this.data.places = { dayKey: '', trips: {} };
+    }
+    const record = this.data.places;
+    if (!record.trips || typeof record.trips !== 'object') record.trips = {};
+    const key = `${this.data.year}-${this.data.season}-${this.data.day}`;
+    if (record.dayKey !== key) {
+      record.dayKey = key;
+      record.trips = {};
+    }
+    return record;
+  }
+
+  /** Every far place with its unlock state and trips left today. */
+  placesBoard(): Array<{
+    def: PlaceDef;
+    unlocked: boolean;
+    progress: number;
+    used: number;
+    tripsLeft: number;
+  }> {
+    const record = this.placesFor();
+    const stats = this.placeProgress();
+    return PLACES.map((def) => {
+      const used = Math.max(0, Math.floor(record.trips[def.id] ?? 0));
+      return {
+        def,
+        unlocked: placeUnlocked(def, stats),
+        progress: placeProgress(def, stats),
+        used,
+        tripsLeft: Math.max(0, def.trips - used)
+      };
+    });
+  }
+
+  /** One trip to a far place: energy for goods, coin and a little experience. */
+  explorePlace(placeId: string): ActionResult {
+    const def = placeById(placeId);
+    if (!def) return { ok: false, message: 'There is no such place on the map.' };
+    const record = this.placesFor();
+    const stats = this.placeProgress();
+    if (!placeUnlocked(def, stats)) {
+      return { ok: false, message: `${def.name} is still closed: ${def.unlockLabel}.` };
+    }
+    const used = Math.max(0, Math.floor(record.trips[def.id] ?? 0));
+    if (used >= def.trips) {
+      return { ok: false, message: `That is enough walking for today. ${def.name} again tomorrow.` };
+    }
+    const cost = this.energyCost('forage') + def.energy;
+    if (!this.hasEnergy(cost)) return this.outOfEnergy(cost);
+
+    const reward = runPlaceTrip(def, this.rng);
+    const room = reward.loot.reduce((sum, entry) => sum + entry.qty, 0);
+    if (this.freeSpaceFor(reward.loot[0]?.itemId ?? 'stone') < room) {
+      return { ok: false, message: 'Your backpack is too full for the walk.' };
+    }
+
+    this.spendEnergy(cost);
+    record.trips[def.id] = used + 1;
+    for (const entry of reward.loot) this.addItem(entry.itemId, entry.qty);
+    this.data.coins += reward.coins;
+    this.data.stats.coinsEarned += reward.coins;
+    this.addXp(def.id === 'coast' ? 'fishing' : def.id === 'caves' || def.id === 'mountain' ? 'mining' : 'farming', 6, false);
+    this.emitChange();
+    this.emit('placeExplored', { id: def.id });
+    const found = reward.loot.map((entry) => `${entry.qty}× ${entry.name}`).join(', ');
+    return { ok: true, message: `${def.name}: +${reward.coins}g and ${found}.` };
   }
 
   // ------------------------------------------------------------------- mail
@@ -771,6 +922,7 @@ export class GameState {
     const sheds = this.data.buildings.reduce((sum, b) => sum + (BUILDINGS[b.id]?.slots ?? 0), 0);
     return (
       BASE_CAPACITY +
+      legacySlots(this.data.legacy) +
       (this.data.upgrades.backpack ?? 0) * 6 +
       sheds +
       this.toolBonus('bag') +
@@ -846,7 +998,7 @@ export class GameState {
     if (this.countItem(itemId) < qty) return false;
     if (quality && this.countQuality(itemId, quality) < qty) return false;
     let left = qty;
-    const order: Quality[] = quality ? [quality] : ['normal', 'silver', 'gold'];
+    const order: Quality[] = quality ? [quality] : ['iridium', 'gold', 'silver', 'normal'];
     for (const q of order) {
       for (let i = 0; i < this.data.inventory.length && left > 0; i++) {
         const stack = this.data.inventory[i];
@@ -1052,7 +1204,7 @@ export class GameState {
     this.addItem(def.harvestId, yieldQty, quality);
     this.data.stats.harvests += 1;
     if (def.id === 'carrots') this.data.stats.carrotsHarvested += yieldQty;
-    if (quality === 'gold') this.data.stats.goldHarvests += 1;
+    if (quality === 'gold' || quality === 'iridium') this.data.stats.goldHarvests += 1;
     this.addXp('farming', 6 + yieldQty, false);
 
     // A rare surprise on top of the ordinary harvest, then the chain bonus.
@@ -1070,6 +1222,9 @@ export class GameState {
       this.data.stats.coinsEarned += comboCoins;
     }
 
+    // Rare extras: a mutation, and now and then the legendary strain of the crop.
+    const extras = this.harvestExtras(tile, def.harvestId, quality, yieldQty);
+
     if (def.regrowDays > 0) {
       tile.crop.growth = Math.max(0, def.growthDays - def.regrowDays);
       tile.crop.regrows += 1;
@@ -1086,9 +1241,13 @@ export class GameState {
     const label = quality === 'normal' ? '' : ` ${quality}`;
     let extra = '';
     if (lucky) extra += ' Lucky golden harvest: double coins!';
+    if (extras.bonus > 0) {
+      const why = extras.legendary ? 'Legendary strain' : mutationLabel(extras.mutation);
+      extra += ` ${why}: +${extras.bonus} coins!`;
+    }
     if (comboCoins > 0) extra += ` ${combo} in a row: +${comboCoins} coins.`;
     this.emitChange();
-    this.emit('harvest', { x, y, cropId: def.id, qty: yieldQty, quality, lucky, combo });
+    this.emit('harvest', { x, y, cropId: def.id, qty: yieldQty, quality, lucky, combo, mutation: extras.mutation, legendary: extras.legendary });
     this.checkProgress();
     return {
       ok: true,
@@ -1097,6 +1256,37 @@ export class GameState {
       combo,
       message: `Harvested ${yieldQty} ${def.name}${label}!${extra}`
     };
+  }
+
+  /**
+   * Rare extras for one harvested tile: a mutation that pays over the odds, the
+   * legendary strain, and the soil learning from another harvest.
+   */
+  private harvestExtras(
+    tile: TileSave,
+    harvestId: string,
+    quality: Quality,
+    qty: number
+  ): { mutation: string; bonus: number; legendary: boolean } {
+    const mutation = rollMutation(
+      tile.soil ?? 0,
+      tile.fertilized,
+      this.data.weather,
+      this.data.season,
+      () => this.rng()
+    );
+    let bonus =
+      mutation === 'plain'
+        ? 0
+        : Math.max(10, Math.round(this.sellPrice(harvestId, quality) * qty * (mutationValue(mutation) - 1)));
+    const legendary = isLegendary(() => this.rng());
+    if (legendary) bonus += legendaryPrize(ITEMS[harvestId]?.sell ?? 40);
+    if (bonus > 0) {
+      this.data.coins += bonus;
+      this.data.stats.coinsEarned += bonus;
+    }
+    tile.soil = growSoil(tile.soil ?? 0, (tile.crop?.regrows ?? 0) + 1);
+    return { mutation, bonus, legendary };
   }
 
   // Plant the same seed across every empty, tilled tile within reach.
@@ -1158,6 +1348,8 @@ export class GameState {
       return { ok: false, tiles: 0, kinds: 0, message: 'Nothing on this field is ready yet.' };
     }
     let harvested = 0;
+    let bonusCoins = 0;
+    let legendary = false;
     const kinds = new Set<string>();
     for (const spot of ready) {
       if (!this.hasEnergy(harvestCost)) break;
@@ -1172,7 +1364,7 @@ export class GameState {
       this.addItem(def.harvestId, yieldQty, quality);
       this.data.stats.harvests += 1;
       if (def.id === 'carrots') this.data.stats.carrotsHarvested += yieldQty;
-      if (quality === 'gold') this.data.stats.goldHarvests += 1;
+      if (quality === 'gold' || quality === 'iridium') this.data.stats.goldHarvests += 1;
       this.addXp('farming', 6 + yieldQty, false);
       // The same surprise and chain bonus as a single harvest.
       const lucky = this.rollLucky();
@@ -1189,6 +1381,10 @@ export class GameState {
         this.data.stats.coinsEarned += comboCoins;
       }
       kinds.add(def.id);
+      // Field harvests find the same rare extras as a hand harvest.
+      const extras = this.harvestExtras(tile, def.harvestId, quality, yieldQty);
+      bonusCoins += extras.bonus;
+      if (extras.legendary) legendary = true;
       if (def.regrowDays > 0) {
         tile.crop.growth = Math.max(0, def.growthDays - def.regrowDays);
         tile.crop.regrows += 1;
@@ -1213,7 +1409,10 @@ export class GameState {
       ok: true,
       tiles: harvested,
       kinds: kinds.size,
-      message: `Harvested ${harvested} pile${harvested === 1 ? '' : 's'} from ${plot.name}.`
+      message:
+        `Harvested ${harvested} pile${harvested === 1 ? '' : 's'} from ${plot.name}.` +
+        (bonusCoins > 0 ? ` Rare crops added ${bonusCoins} coins.` : '') +
+        (legendary ? ' A legendary strain turned up!' : '')
     };
   }
 
@@ -1227,11 +1426,14 @@ export class GameState {
       houseBonus(this.data.house ?? { furniture: [] }, 'luck') +
       petBonus(this.data.pet ?? { type: null, name: '', affection: 0, lastPetDay: 0 }) +
       (this.data.dailyLuck ?? 0);
+    const soil = soilLift(tile.soil ?? 0);
+    const iridiumChance = 0.003 + fert * 0.25 + level * 0.0015 + luck * 0.35 + soil * 0.15;
     const goldChance = 0.02 + fert + level * 0.008 + luck;
-    const silverChance = 0.2 + fert * 1.4 + level * 0.015 + luck;
+    const silverChance = 0.2 + fert * 1.4 + level * 0.015 + luck + soil;
     const roll = this.rng();
-    if (roll < goldChance) return 'gold';
-    if (roll < goldChance + silverChance) return 'silver';
+    if (roll < iridiumChance) return 'iridium';
+    if (roll < iridiumChance + goldChance) return 'gold';
+    if (roll < iridiumChance + goldChance + silverChance) return 'silver';
     return 'normal';
   }
 
@@ -1671,6 +1873,7 @@ export class GameState {
     const cy = housing.y + (hdef?.h ?? 2) + 1;
     const pos = tileToWorld(cx, cy);
     this.data.coins -= def.price;
+    const traits = rollTraits(this.rng);
     this.data.animals.push({
       uid: uid('a'),
       species,
@@ -1681,7 +1884,10 @@ export class GameState {
       health: 100,
       fed: false,
       petted: false,
-      productReady: false
+      productReady: false,
+      personality: traits.personality,
+      pattern: traits.pattern,
+      quality: traits.quality
     });
     this.data.stats.animalsOwned = this.data.animals.length;
     this.addXp('animal', 12, false);
@@ -1731,10 +1937,11 @@ export class GameState {
     if (!animal) return { ok: false, message: 'Animal not found.' };
     if (animal.petted) return { ok: false, message: 'Already petted today. Give it some space!' };
     animal.petted = true;
-    animal.happiness = clamp(animal.happiness + 8, 0, 100);
+    const persona = personalityDef(animal.personality ?? 'gentle');
+    animal.happiness = clamp(animal.happiness + persona.petHappiness, 0, 100);
     this.addXp('animal', 2, false);
     this.emitChange();
-    return { ok: true, message: 'The animal looks happier.' };
+    return { ok: true, message: `${persona.name} and happier for it.` };
   }
 
   petAll(): ActionResult {
@@ -1742,7 +1949,8 @@ export class GameState {
     if (lonely.length === 0) return { ok: false, message: 'All animals have been petted today.' };
     for (const animal of lonely) {
       animal.petted = true;
-      animal.happiness = clamp(animal.happiness + 8, 0, 100);
+      const persona = personalityDef(animal.personality ?? 'gentle');
+      animal.happiness = clamp(animal.happiness + persona.petHappiness, 0, 100);
     }
     this.addXp('animal', 2 * lonely.length, false);
     this.emitChange();
@@ -1760,6 +1968,16 @@ export class GameState {
     if (this.freeSpaceFor(def.productId) < qty) return { ok: false, message: 'Your inventory is full.' };
     this.addItem(def.productId, qty);
     animal.productReady = false;
+    const persona = personalityDef(animal.personality ?? 'gentle');
+    // A fine coat, good breeding and a productive personality all pay in coins.
+    // The amount of goods stays one per collection, so the nest never surprises
+    // the inventory count.
+    const bonus = traitSellBonus(animal) + persona.extraProductChance;
+    if (bonus > 0) {
+      const tip = Math.max(1, Math.round((ITEMS[def.productId]?.sell ?? 0) * bonus * qty));
+      this.data.coins += tip;
+      this.data.stats.coinsEarned += tip;
+    }
     this.data.stats.productsCollected += 1;
     if (def.productId === 'egg' || def.productId === 'duck_egg') {
       this.data.stats.eggsCollected += 1;
@@ -1802,7 +2020,13 @@ export class GameState {
       health: 100,
       fed: false,
       petted: false,
-      productReady: false
+      productReady: false,
+      ...(inheritTraits(a, b, this.rng) as {
+        personality: string;
+        pattern: string;
+        quality: number;
+      }),
+      parents: [a.uid, b.uid]
     });
     this.data.stats.animalsOwned = this.data.animals.length;
     this.addXp('animal', 25, false);
@@ -2135,12 +2359,13 @@ export class GameState {
   private ensureLifeState(): void {
     const d = this.data;
     if (!d.mineRun) d.mineRun = createMineRun();
+    if (!Array.isArray(d.neighbourVisits)) d.neighbourVisits = [];
     if (!d.shipping) d.shipping = { items: [] };
     if (!Array.isArray(d.lostItems)) d.lostItems = [];
     if (!Array.isArray(d.summitClaimed)) d.summitClaimed = [];
     if (d.evaluation === undefined) d.evaluation = null;
     if (!d.family) d.family = { children: [] };
-    if (!d.house) d.house = { furniture: [] };
+    if (!d.house) d.house = emptyHouse();
     if (!d.museum) d.museum = { donated: [], claimed: [] };
     if (!d.pet) d.pet = { type: null, name: '', affection: 0, lastPetDay: 0 };
     if (typeof d.horseOwned !== 'boolean') d.horseOwned = false;
@@ -2167,6 +2392,7 @@ export class GameState {
     return {
       run,
       weapon: equippedWeapon(run),
+      armor: equippedArmor(run),
       active: !!this.mineFloor,
       floor: this.mineFloor
         ? {
@@ -2274,7 +2500,8 @@ export class GameState {
       monster.hp -= damage;
       this.addXp('mining', 1, false);
       if (monster.hp > 0) {
-        const hurt = monsterDamage(monster.def, floor.floor);
+        const armor = equippedArmor(run);
+        const hurt = Math.max(1, monsterDamage(monster.def, floor.floor) - armor.defense);
         run.hp = Math.max(0, run.hp - hurt);
         this.emitChange();
         if (run.hp <= 0) {
@@ -2298,8 +2525,51 @@ export class GameState {
       run.monstersDefeated += 1;
       this.data.stats.monstersDefeated += 1;
       this.addXp('mining', monster.def.xp, false);
+      if (monster.boss) {
+        const coins = monster.bossCoins ?? 0;
+        if (coins > 0) {
+          this.data.coins += coins;
+          this.data.stats.coinsEarned += coins;
+        }
+        const defeated = (run.bossesBeaten ??= []);
+        if (!defeated.includes(floor.floor)) defeated.push(floor.floor);
+        const trophy = monster.bossTrophy;
+        if (trophy) this.addItem(trophy, 1);
+        this.addXp('mining', 25, false);
+        this.emitChange();
+        return {
+          ok: true,
+          message: `${monster.def.name} falls! +${coins} coins${trophy ? ` and a trophy` : ''}.`
+        };
+      }
       this.emitChange();
       return { ok: true, message: `You defeat the ${monster.def.name}!` };
+    }
+
+    const chest = (floor.chests ?? []).find((entry) => entry.x === nx && entry.y === ny);
+    if (chest) {
+      floor.chests = (floor.chests ?? []).filter((entry) => entry !== chest);
+      floor.tiles[ny][nx] = 'floor';
+      const reward = chestReward(floor.floor, this.rng);
+      const granted = this.grantMineLoot(reward.loot);
+      if (!granted.ok) {
+        floor.chests = [...(floor.chests ?? []), chest];
+        floor.tiles[ny][nx] = 'chest';
+        this.emitChange();
+        return { ok: false, message: granted.message };
+      }
+      this.data.coins += reward.coins;
+      this.data.stats.coinsEarned += reward.coins;
+      this.addXp('mining', 3, false);
+      floor.player = { x: nx, y: ny };
+      this.emitChange();
+      const names = reward.loot
+        .map((entry) => `${entry.qty}x ${ITEMS[entry.itemId]?.name ?? entry.itemId}`)
+        .join(', ');
+      return {
+        ok: true,
+        message: `You open a treasure chest! +${reward.coins} coins${names ? ` and ${names}` : ''}.`
+      };
     }
 
     floor.player = { x: nx, y: ny };
@@ -2372,6 +2642,32 @@ export class GameState {
     run.weapon = weaponId;
     this.emitChange();
     return { ok: true, message: `${weaponById(weaponId)?.name ?? 'Weapon'} equipped.` };
+  }
+
+  buyArmor(armorId: string): ActionResult {
+    const def = armorById(armorId);
+    if (!def) return { ok: false, message: 'Unknown armour.' };
+    const run = this.data.mineRun;
+    const owned = (run.armors ??= ['farm_clothes']);
+    if (owned.includes(armorId)) return { ok: false, message: 'You already own that armour.' };
+    if (this.level < def.unlockLevel) {
+      return { ok: false, message: `Unlocks at farmer level ${def.unlockLevel}.` };
+    }
+    if (this.data.coins < def.price) return { ok: false, message: 'Not enough coins.' };
+    this.data.coins -= def.price;
+    owned.push(armorId);
+    run.armor = armorId;
+    this.emitChange();
+    return { ok: true, message: `${def.name} worn. ${def.desc}` };
+  }
+
+  equipArmor(armorId: string): ActionResult {
+    const run = this.data.mineRun;
+    const owned = run.armors ?? ['farm_clothes'];
+    if (!owned.includes(armorId)) return { ok: false, message: 'You do not own that armour.' };
+    run.armor = armorId;
+    this.emitChange();
+    return { ok: true, message: `${armorById(armorId)?.name ?? 'Armour'} worn.` };
   }
 
   // ------------------------------------------------------------- shipping bin
@@ -2665,9 +2961,14 @@ export class GameState {
 
   houseState() {
     const owned = ownedFurniture(this.data.house).map((entry) => entry.id);
+    const house = this.data.house;
     return {
       owned,
       items: FURNITURE.map((entry) => ({ def: entry, owned: owned.includes(entry.id) })),
+      wallpaper: house.wallpaper,
+      flooring: house.flooring,
+      wallpapers: WALLPAPERS.map((entry) => ({ def: entry, owned: house.styles.includes(entry.id) })),
+      floors: FLOORING.map((entry) => ({ def: entry, owned: house.styles.includes(entry.id) })),
       bonuses: {
         energy: houseBonus(this.data.house, 'energy'),
         luck: houseBonus(this.data.house, 'luck'),
@@ -2675,6 +2976,38 @@ export class GameState {
         friendship: houseBonus(this.data.house, 'friendship')
       }
     };
+  }
+
+  /**
+   * Buys a wallpaper or floor. The first one of each kind is free, and every
+   * style bought once can be swapped back and forth with no further cost.
+   */
+  buyRoomStyle(styleId: string): ActionResult {
+    const def = roomStyleById(styleId);
+    if (!def) return { ok: false, message: 'Unknown style.' };
+    const house = this.data.house;
+    if (house.styles.includes(styleId)) {
+      return { ok: false, message: 'You already own that style.' };
+    }
+    if (this.data.coins < def.cost) return { ok: false, message: 'Not enough coins.' };
+    this.data.coins -= def.cost;
+    house.styles.push(styleId);
+    this.applyRoomStyle(styleId);
+    return { ok: true, message: `${def.name} bought and fitted.` };
+  }
+
+  /** Puts an owned style on the walls or the floor. Free, and instant. */
+  applyRoomStyle(styleId: string): ActionResult {
+    if (WALLPAPER_IDS.has(styleId)) {
+      this.data.house.wallpaper = styleId;
+    } else if (FLOORING_IDS.has(styleId)) {
+      this.data.house.flooring = styleId;
+    } else {
+      return { ok: false, message: 'Unknown style.' };
+    }
+    const def = roomStyleById(styleId);
+    this.emitChange();
+    return { ok: true, message: `${def?.name ?? 'Style'} fitted.` };
   }
 
   buyFurniture(furnitureId: string): ActionResult {
@@ -2896,6 +3229,77 @@ export class GameState {
     return { ok: true, message };
   }
 
+  /** Items in the bag that can be handed over as a gift, with how each villager feels. */
+  giftOptions(id: string) {
+    const npc = npcById(id);
+    if (!npc) return [];
+    const seen = new Set<string>();
+    const options: Array<{ itemId: string; name: string; qty: number; tier: string; giftable: boolean }> = [];
+    for (const stack of this.data.inventory) {
+      if (!stack || seen.has(stack.itemId)) continue;
+      seen.add(stack.itemId);
+      const item = ITEMS[stack.itemId];
+      if (!item) continue;
+      options.push({
+        itemId: stack.itemId,
+        name: item.name,
+        qty: this.countItem(stack.itemId),
+        tier: giftTier(npc, stack.itemId),
+        giftable: GIFTABLE_TYPES.has(item.type)
+      });
+    }
+    return options.sort((a, b) => {
+      const rank = (tier: string) => (tier === 'love' ? 0 : tier === 'like' ? 1 : tier === 'neutral' ? 2 : 3);
+      return rank(a.tier) - rank(b.tier) || a.name.localeCompare(b.name);
+    });
+  }
+
+  giveNpcGift(id: string, itemId: string): ActionResult {
+    const npc = npcById(id);
+    if (!npc) return { ok: false, message: 'Unknown visitor.' };
+    const item = ITEMS[itemId];
+    if (!item) return { ok: false, message: 'Unknown item.' };
+    const availability = npcAvailable(npc, this.data);
+    if (!availability.available) {
+      return { ok: false, message: `${npc.name} is not here. ${availability.reason}` };
+    }
+    const record = ensureNpcSave(this.data, id);
+    if (record.giftedDay === this.today) {
+      return { ok: false, message: `You already gave ${npc.name} a gift today.` };
+    }
+    if (!GIFTABLE_TYPES.has(item.type)) {
+      return { ok: false, message: `${item.name} is needed for farm work, not for gifting.` };
+    }
+    if (!this.removeItem(itemId, 1)) return { ok: false, message: `You have no ${item.name}.` };
+    record.giftedDay = this.today;
+    record.met = true;
+    const before = record.friendship;
+    const gain = giftFriendship(npc, itemId, this.data);
+    record.friendship = clamp(record.friendship + gain, 0, 1000);
+    let message = giftReaction(npc, itemId);
+    const delta = record.friendship - before;
+    message +=
+      delta > 0
+        ? ` (+${delta} friendship.)`
+        : delta < 0
+          ? ` (${delta} friendship.)`
+          : ' (No change in friendship.)';
+    if (!Array.isArray(record.heartEvents)) record.heartEvents = [];
+    const thresholds = [200, 400, 600, 800, 1000];
+    const crossed = thresholds.findIndex(
+      (threshold) => before < threshold && record.friendship >= threshold
+    );
+    if (crossed >= 0 && !record.heartEvents.includes(thresholds[crossed])) {
+      record.heartEvents.push(thresholds[crossed]);
+      const bonus = 80 + thresholds[crossed] / 5;
+      this.data.coins += bonus;
+      this.data.stats.coinsEarned += bonus;
+      message += ` ${heartEventLine(npc, before, record.friendship) ?? ''} (+${bonus} coins.)`;
+    }
+    this.emitChange();
+    return { ok: true, message };
+  }
+
   completeNpcRequest(id: string): ActionResult {
     const npc = npcById(id);
     if (!npc) return { ok: false, message: 'Unknown visitor.' };
@@ -3087,8 +3491,9 @@ export class GameState {
       const def = ANIMALS[animal.species];
       if (!def) continue;
       if (animal.fed) {
+        const persona = personalityDef(animal.personality ?? 'gentle');
         animal.happiness = clamp(animal.happiness + 6, 0, 100);
-        animal.health = clamp(animal.health + 3, 0, 100);
+        animal.health = clamp(animal.health + 3 + persona.healthGain, 0, 100);
       } else {
         animal.happiness = clamp(animal.happiness - 18, 0, 100);
         animal.health = clamp(animal.health - 8, 0, 100);
@@ -3224,13 +3629,18 @@ export class GameState {
     }
     d.daily = generateDaily(d.day, d.stats, this.rng);
     this.ensureEngagement();
+    // Rolling the roaming event forward also snapshots the day's starting stats,
+    // which is what its task counters measure against.
+    worldEventsFor(d);
+    const eventLine = this.worldEventSummary();
+    if (eventLine) messages.push(`Today in the valley - ${eventLine}`);
     const newLetters = this.deliverLetters();
     if (newLetters.length > 0) messages.push(`New mail: ${newLetters.join(', ')}.`);
     this.checkProgress();
 
     // 9) The morning TV forecast rolls the day's luck.
     const forecast = TV_FORECASTS[Math.floor(this.rng() * TV_FORECASTS.length)] ?? TV_FORECASTS[2];
-    d.dailyLuck = forecast.luck;
+    d.dailyLuck = Math.max(-0.05, Math.min(0.05, forecast.luck + this.legacyLuck()));
     d.dailyForecast = `${forecast.label}: ${forecast.text}`;
     messages.push(`TV forecast - ${forecast.label.toLowerCase()}. ${forecast.text}`);
 
@@ -3656,6 +4066,7 @@ export class GameState {
     seasonal: number;
     weekly: number;
     login: number;
+    season: number;
     total: number;
   } {
     let daily = 0;
@@ -3685,8 +4096,9 @@ export class GameState {
       weekly += 1;
     }
     const login = this.loginGiftState().claimedToday ? 0 : 1;
-    const total = daily + main + seasonal + weekly + login;
-    return { daily, main, seasonal, weekly, login, total };
+    const season = this.seasonTrackBoard().ready;
+    const total = daily + main + seasonal + weekly + login + season;
+    return { daily, main, seasonal, weekly, login, season, total };
   }
 
   /**
@@ -3695,7 +4107,14 @@ export class GameState {
    * Town covers the museum rewards, the festival prize and the mine treasury;
    * Mail covers unread letters waiting in the Community mailbox.
    */
-  moreRewardsReady(): { people: number; town: number; mail: number; total: number } {
+  moreRewardsReady(): {
+    people: number;
+    town: number;
+    mail: number;
+    events: number;
+    orders: number;
+    total: number;
+  } {
     const people = this.npcList().filter(
       (entry) => entry.requestReady && !entry.request.completed
     ).length;
@@ -3712,7 +4131,10 @@ export class GameState {
     const summit = this.summitState();
     if (summit.reached && !summit.claimed) town += 1;
 
-    return { people, town, mail, total: people + town + mail };
+    const events = this.worldEventReady();
+    const orders = this.ordersReady();
+
+    return { people, town, mail, events, orders, total: people + town + mail + events + orders };
   }
 
   /** Hands over the weekly bonus once all three goals are claimed. */
@@ -3733,6 +4155,274 @@ export class GameState {
 
   dailyBuildingsOwned(): number {
     return functionalBuildingCount(this.data);
+  }
+
+  // ------------------------------------------------------- season reward track
+
+  /** The current season ladder, with how far it has filled. */
+  seasonTrackBoard(): {
+    season: Season;
+    year: number;
+    points: number;
+    rungs: Array<{
+      id: string;
+      title: string;
+      points: number;
+      coins: number;
+      xp: number;
+      itemId?: string;
+      itemQty?: number;
+      unlocked: boolean;
+      claimed: boolean;
+    }>;
+    ready: number;
+    claimedCount: number;
+  } {
+    const track = seasonTrackFor(this.data);
+    const points = seasonTrackPoints(this.data);
+    let ready = 0;
+    let claimedCount = 0;
+    const rungs = SEASON_TRACK.map((rung) => {
+      const claimed = track.claimed.includes(rung.id);
+      if (claimed) claimedCount += 1;
+      const unlocked = points >= rung.points;
+      if (unlocked && !claimed) ready += 1;
+      return {
+        id: rung.id,
+        title: rung.title,
+        points: rung.points,
+        coins: rung.coins,
+        xp: rung.xp,
+        itemId: rung.itemId,
+        itemQty: rung.itemQty,
+        unlocked,
+        claimed
+      };
+    });
+    return { season: track.season, year: track.year, points, rungs, ready, claimedCount };
+  }
+
+  /** Hands over one season prize. */
+  claimSeasonPrize(rungId: string): ActionResult {
+    const rung = readSeasonTrackRung(rungId);
+    if (!rung) return { ok: false, message: 'Unknown season prize.' };
+    const track = seasonTrackFor(this.data);
+    if (track.claimed.includes(rung.id)) return { ok: false, message: 'That prize is already claimed.' };
+    if (seasonTrackPoints(this.data) < rung.points) {
+      return { ok: false, message: `${rung.points} season points are needed for that prize.` };
+    }
+    // Check the backpack before paying anything out, so no prize is half given.
+    if (rung.itemId && rung.itemQty && this.freeSpaceFor(rung.itemId) < rung.itemQty) {
+      return {
+        ok: false,
+        message: `Make room in your backpack first: the ${
+          ITEMS[rung.itemId]?.name ?? rung.itemId
+        } needs a free slot.`
+      };
+    }
+    track.claimed.push(rung.id);
+    this.data.coins += rung.coins;
+    this.data.stats.coinsEarned += rung.coins;
+    this.grantXp(rung.xp);
+    let itemLine = '';
+    if (rung.itemId && rung.itemQty) {
+      this.addItem(rung.itemId, rung.itemQty);
+      itemLine = ` You also receive ${ITEMS[rung.itemId]?.name ?? rung.itemId}.`;
+    }
+    this.emitChange();
+    this.emit('seasonPrize', { id: rung.id, coins: rung.coins });
+    return { ok: true, message: `Season prize! +${rung.coins} coins.${itemLine}` };
+  }
+
+  // ------------------------------------------------------------ world events
+
+  /** Today's roaming event and how far along its tasks are. */
+  worldEventToday() {
+    return worldEventState(this.data);
+  }
+
+  /** One line about today's event for the morning report. */
+  worldEventSummary(): string | null {
+    return worldEventLine(this.data);
+  }
+
+  /** Rewards waiting on the event board, counted by the reminder dot. */
+  worldEventReady(): number {
+    return worldEventReadyCount(this.data);
+  }
+
+  /**
+   * Hands over an event reward once the task is done, or buys the merchant lot.
+   * The backpack is checked first so a prize is never half paid out.
+   */
+  claimWorldEventTask(taskId: string): ActionResult {
+    const state = worldEventState(this.data);
+    if (!state) return { ok: false, message: 'No event is running today.' };
+    const entry = state.tasks.find((task) => task.def.id === taskId);
+    if (!entry) return { ok: false, message: 'Unknown event task.' };
+    if (entry.claimed) return { ok: false, message: 'That prize is already claimed.' };
+    if (!entry.ready) {
+      return {
+        ok: false,
+        message: `${entry.def.label} is not finished yet (${entry.progress}/${entry.target}).`
+      };
+    }
+    const task = entry.def;
+    const price = task.price ?? 0;
+    if (price > 0 && this.data.coins < price) {
+      return { ok: false, message: `The trader wants ${price} coins for that lot.` };
+    }
+    if (task.itemId && task.itemQty && this.freeSpaceFor(task.itemId) < task.itemQty) {
+      return {
+        ok: false,
+        message: `Make room in your backpack first: the ${
+          ITEMS[task.itemId]?.name ?? task.itemId
+        } needs a free slot.`
+      };
+    }
+    const marked = markWorldEventTask(this.data, task.id);
+    if (!marked.ok) return marked;
+
+    if (price > 0) this.data.coins -= price;
+    if (task.coins > 0) {
+      this.data.coins += task.coins;
+      this.data.stats.coinsEarned += task.coins;
+    }
+    if (task.xp > 0) this.grantXp(task.xp);
+    if (task.energy) {
+      this.data.energy = Math.min(this.maxEnergy(), this.data.energy + task.energy);
+    }
+
+    const parts: string[] = [];
+    if (price > 0) parts.push(`-${price} coins`);
+    if (task.coins > 0) parts.push(`+${task.coins} coins`);
+    if (task.xp > 0) parts.push(`${task.xp} XP`);
+    if (task.energy) parts.push(`${task.energy} energy`);
+    let itemLine = '';
+    if (task.itemId && task.itemQty) {
+      this.addItem(task.itemId, task.itemQty);
+      itemLine = ` and ${ITEMS[task.itemId]?.name ?? task.itemId}`;
+      parts.push(`${task.itemQty}× ${ITEMS[task.itemId]?.name ?? task.itemId}`);
+    }
+
+    this.emitChange();
+    this.emit('worldEvent', { id: task.id });
+    const summary = parts.length > 0 ? parts.join(', ') : 'nothing to pay out';
+    void itemLine;
+    return { ok: true, message: `${state.event.name}: ${summary}.` };
+  }
+
+  // -------------------------------------------------------------- order board
+
+  /** What the town is buying today, and what it pays. */
+  orderBoard() {
+    return ordersState(this.data, (itemId) => this.countItem(itemId));
+  }
+
+  /** Orders waiting to be filled, counted by the reminder dot. */
+  ordersReady(): number {
+    return ordersReadyCount(this.data, (itemId) => this.countItem(itemId));
+  }
+
+  /**
+   * Hands goods over to a buyer and takes the purse. The backpack is checked
+   * first, so an order is never half delivered.
+   */
+  fillOrder(id: string): ActionResult {
+    const board = this.orderBoard();
+    const daily = board.orders.find((line) => line.id === id);
+    const contract = board.contract && board.contract.id === id ? board.contract : null;
+    const line = daily ?? contract;
+    if (!line) return { ok: false, message: 'That order is not on the board.' };
+    if ('done' in line && line.done) return { ok: false, message: 'That order is already filled.' };
+    if (this.countItem(line.itemId) < line.qty) {
+      return {
+        ok: false,
+        message: `Need ${line.qty} × ${line.itemName} — you have ${this.countItem(line.itemId)}.`
+      };
+    }
+    this.removeItem(line.itemId, line.qty);
+    const marked = completeOrder(this.data, line.id, line.coins, line.qty);
+    if (!marked.ok) return { ok: false, message: marked.message ?? 'Could not fill that order.' };
+
+    this.data.coins += line.coins;
+    this.data.stats.coinsEarned += line.coins;
+    this.data.stats.itemsShipped += line.qty;
+    this.grantXp(line.xp);
+    this.emitChange();
+    this.checkProgress();
+    return {
+      ok: true,
+      message: `${line.buyer.name} paid ${line.coins} coins for ${line.qty} × ${line.itemName}, and ${line.xp} XP.`
+    };
+  }
+
+  /** The nearest out-of-reach season prize, for the always-on progress bar. */
+  seasonNextRung(): { points: number; title: string; needed: number; target: number } | null {
+    const next = nextSeasonRung(this.data);
+    if (!next) return null;
+    const remaining = Math.max(1, next.rung.points - next.points);
+    return {
+      points: next.points,
+      title: next.rung.title,
+      needed: remaining,
+      target: next.rung.points
+    };
+  }
+
+  /** The legacy ledger, with what a restart would unlock. */
+  legacyState(): {
+    generations: number;
+    bonusCoins: number;
+    bonusSlots: number;
+    energyDiscount: number;
+    luckBonus: number;
+    ledger: LegacyEntrySave[];
+    unlocked: boolean;
+  } {
+    const legacy = ensureLegacy(this.data);
+    return {
+      generations: legacy.generations,
+      bonusCoins: legacy.bonusCoins,
+      bonusSlots: legacy.bonusSlots,
+      energyDiscount: legacy.energyDiscount,
+      luckBonus: legacy.luckBonus,
+      ledger: legacy.ledger,
+      unlocked: legacyUnlocked(this.data, this.level)
+    };
+  }
+
+  /** Seals this farm into the ledger and hands back a fresh one. */
+  beginLegacyRestart(): SaveData {
+    return restartWithLegacy(this.data, this.level, createNewSave);
+  }
+
+  /** The permanent luck the ledger adds to every morning roll. */
+  legacyLuck(): number {
+    return legacyLuckBonus(this.data.legacy);
+  }
+
+  /** The three neighbour farms, with their mini-map and today's news. */
+  neighbourFarms() {
+    return neighbourFarms(this.data, absoluteDay(this.data.season, this.data.year, this.data.day));
+  }
+
+  /** Says hello to a neighbour once a day for a small gift. */
+  greetNeighbour(id: string): ActionResult {
+    const def = this.neighbourFarms().find((entry) => entry.def.id === id);
+    if (!def) return { ok: false, message: 'There is no farm by that name.' };
+    if (!def.canGreet) return { ok: false, message: `You already visited ${def.def.farmer} today.` };
+    const day = absoluteDay(this.data.season, this.data.year, this.data.day);
+    if (!Array.isArray(this.data.neighbourVisits)) this.data.neighbourVisits = [];
+    const existing = neighbourVisit(this.data, id);
+    if (existing) existing.lastVisitDay = day;
+    else this.data.neighbourVisits.push({ id, lastVisitDay: day });
+    const gift = greetingGift();
+    this.data.coins += gift.coins;
+    this.data.stats.coinsEarned += gift.coins;
+    this.grantXp(gift.xp);
+    this.emitChange();
+    return { ok: true, message: `${def.def.farmer} waves you over. +${gift.coins} coins.` };
   }
 
   emitChange(): void {

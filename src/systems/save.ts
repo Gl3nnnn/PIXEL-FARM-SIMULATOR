@@ -1,5 +1,11 @@
 import {
+  isPatternId,
+  isPersonalityId,
+  personalityForUid
+} from './animalTraits';
+import {
   APPEARANCE_DEFAULT,
+  ARMORS,
   AUTOMATION,
   BASE_MAX_ENERGY,
   BUFFS,
@@ -37,9 +43,21 @@ import {
   WEAPONS,
   levelFromXp
 } from '../data/definitions';
+import {
+  DEFAULT_FLOORING,
+  DEFAULT_WALLPAPER,
+  FLOORING_IDS,
+  STARTING_ROOM_STYLES,
+  WALLPAPER_IDS,
+  emptyHouse
+} from './roomDecor';
 import { createMineRun } from './adventure';
 import { defaultEngagement } from './engagement';
+import { SEASON_TRACK, defaultSeasonTrack } from './seasonTrack';
+import { defaultLegacy } from './legacy';
 import { MINE_NODES } from './world';
+import { MINE_BOSSES } from './mineBosses';
+import { NEIGHBOUR_FARMS } from './neighbours';
 import type {
   AppearanceSave,
   AutomationSave,
@@ -50,12 +68,17 @@ import type {
   InventoryStack,
   MineRunSave,
   MuseumSave,
+  LegacySave,
   NpcSave,
+  OrdersSave,
   PetSave,
+  PlaceSave,
   Quality,
   SaveData,
   SaveSlotInfo,
   SeasonalSave,
+  SeasonTrackSave,
+  Season,
   Settings,
   Stats,
   EngagementSave,
@@ -170,7 +193,8 @@ function sanitizeCollection(raw: unknown): CollectionSave {
         .map((entry) => {
           const qualities = Array.isArray(entry.qualities)
             ? entry.qualities.filter(
-                (q): q is Quality => q === 'normal' || q === 'silver' || q === 'gold'
+                (q): q is Quality =>
+                  q === 'normal' || q === 'silver' || q === 'gold' || q === 'iridium'
               )
             : [];
           return {
@@ -258,6 +282,96 @@ function sanitizeEngagement(raw: unknown): EngagementSave {
     loginClaimDate: typeof raw.loginClaimDate === 'string' ? raw.loginClaimDate : '',
     weekly: sanitizeWeekly(raw.weekly)
   };
+}
+
+function sanitizeSeasonTrack(raw: unknown, season: SaveData['season'], year: number): SeasonTrackSave {
+  if (!isRecord(raw) || raw.season !== season || toFinite(raw.year, 0) !== year) {
+    return defaultSeasonTrack(season, year);
+  }
+  const ids = new Set(SEASON_TRACK.map((rung) => rung.id));
+  return {
+    season,
+    year,
+    claimed: Array.isArray(raw.claimed)
+      ? raw.claimed.filter((id): id is string => typeof id === 'string' && ids.has(id))
+      : []
+  };
+}
+
+function sanitizeLegacy(raw: unknown): LegacySave {
+  const fallback = defaultLegacy();
+  if (!isRecord(raw)) return fallback;
+  const ledger = Array.isArray(raw.ledger)
+    ? raw.ledger
+        .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+        .map((entry) => ({
+          name: typeof entry.name === 'string' ? entry.name.slice(0, 40) : 'The old farmer',
+          year: Math.max(1, Math.floor(toFinite(entry.year, 1))),
+          coins: Math.max(0, Math.floor(toFinite(entry.coins, 0))),
+          level: Math.max(1, Math.floor(toFinite(entry.level, 1))),
+          note: typeof entry.note === 'string' ? entry.note.slice(0, 80) : '',
+          at: Math.max(0, toFinite(entry.at, 0))
+        }))
+    : [];
+  return {
+    generations: Math.max(0, Math.floor(toFinite(raw.generations, 0))),
+    bonusCoins: Math.max(0, Math.min(5000, Math.floor(toFinite(raw.bonusCoins, 0)))),
+    bonusSlots: Math.max(0, Math.min(8, Math.floor(toFinite(raw.bonusSlots, 0)))),
+    energyDiscount: Math.max(0, Math.min(0.2, toFinite(raw.energyDiscount, 0))),
+    luckBonus: Math.max(0, Math.min(0.03, toFinite(raw.luckBonus, 0))),
+    ledger: ledger.slice(-12)
+  };
+}
+
+function sanitizeWorldEvents(raw: unknown): SaveData['worldEvents'] {
+  const record: Record<string, unknown> = isRecord(raw) ? raw : {};
+  return {
+    key: typeof record.key === 'string' ? record.key : '1-spring-1',
+    claimed: Array.isArray(record.claimed)
+      ? record.claimed.filter((id): id is string => typeof id === 'string')
+      : [],
+    baseline: sanitizeStats(record.baseline)
+  };
+}
+
+function sanitizeOrders(raw: unknown): OrdersSave {
+  const record: Record<string, unknown> = isRecord(raw) ? raw : {};
+  return {
+    dayKey: typeof record.dayKey === 'string' ? record.dayKey : '',
+    week: Math.max(0, Math.floor(toFinite(record.week, 0))),
+    done: Array.isArray(record.done)
+      ? record.done.filter((id): id is string => typeof id === 'string')
+      : [],
+    delivered: Math.max(0, Math.floor(toFinite(record.delivered, 0))),
+    earned: Math.max(0, Math.floor(toFinite(record.earned, 0)))
+  };
+}
+
+function sanitizePlaces(raw: unknown): PlaceSave {
+  const record: Record<string, unknown> = isRecord(raw) ? raw : {};
+  const rawTrips: Record<string, unknown> = isRecord(record.trips) ? record.trips : {};
+  const trips: Record<string, number> = {};
+  for (const [id, value] of Object.entries(rawTrips)) {
+    const count = Math.max(0, Math.floor(toFinite(value, 0)));
+    if (count > 0) trips[id] = count;
+  }
+  return {
+    dayKey: typeof record.dayKey === 'string' ? record.dayKey : '',
+    trips
+  };
+}
+
+function sanitizeNeighbourVisits(raw: unknown): SaveData['neighbourVisits'] {
+  if (!Array.isArray(raw)) return [];
+  const ids = new Set(NEIGHBOUR_FARMS.map((farm) => farm.id));
+  const out: SaveData['neighbourVisits'] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const id = typeof entry.id === 'string' ? entry.id : '';
+    if (!ids.has(id) || out.some((visit) => visit.id === id)) continue;
+    out.push({ id, lastVisitDay: Math.max(0, Math.floor(toFinite(entry.lastVisitDay, 0))) });
+  }
+  return out;
 }
 
 function sanitizeWeekly(raw: unknown): WeeklySave | null {
@@ -358,7 +472,9 @@ function sanitizeLostItems(raw: unknown): SaveData['lostItems'] {
     .filter((entry) => typeof entry.itemId === 'string' && !!ITEMS[entry.itemId as string])
     .map((entry) => {
       const quality =
-        entry.quality === 'silver' || entry.quality === 'gold' ? entry.quality : 'normal';
+        entry.quality === 'silver' || entry.quality === 'gold' || entry.quality === 'iridium'
+          ? entry.quality
+          : 'normal';
       return {
         itemId: entry.itemId as string,
         qty: Math.max(1, Math.floor(toFinite(entry.qty, 1))),
@@ -415,6 +531,7 @@ function sanitizeBuffs(raw: unknown): SaveData['buffs'] {
 }
 
 const WEAPON_IDS = new Set(WEAPONS.map((weapon) => weapon.id));
+const ARMOR_IDS = new Set(ARMORS.map((armor) => armor.id));
 const FURNITURE_IDS = new Set(FURNITURE.map((entry) => entry.id));
 const MUSEUM_REWARD_IDS = new Set(MUSEUM_REWARDS.map((reward) => reward.id));
 
@@ -439,6 +556,17 @@ function sanitizeMineRun(raw: unknown): MineRunSave {
         .filter((value) => value >= 1 && value <= maxFloor && value % 5 === 1)
     : [];
   if (!elevator.includes(1)) elevator.unshift(1);
+  const bossesBeaten = Array.isArray(raw.bossesBeaten)
+    ? raw.bossesBeaten
+        .map((value) => Math.floor(toFinite(value, 0)))
+        .filter((value) => MINE_BOSSES.some((boss) => boss.floor === value))
+    : [];
+  const armors = Array.isArray(raw.armors)
+    ? raw.armors.filter((id): id is string => typeof id === 'string' && ARMOR_IDS.has(id))
+    : [];
+  if (!armors.includes('farm_clothes')) armors.unshift('farm_clothes');
+  const armor =
+    typeof raw.armor === 'string' && armors.includes(raw.armor) ? raw.armor : 'farm_clothes';
   return {
     floor,
     maxFloor,
@@ -446,8 +574,11 @@ function sanitizeMineRun(raw: unknown): MineRunSave {
     maxHp,
     weapon,
     weapons: [...new Set(weapons)],
+    armor,
+    armors: [...new Set(armors)],
     elevator: [...new Set(elevator)].sort((a, b) => a - b),
-    monstersDefeated: Math.max(0, Math.floor(toFinite(raw.monstersDefeated, 0)))
+    monstersDefeated: Math.max(0, Math.floor(toFinite(raw.monstersDefeated, 0))),
+    bossesBeaten: [...new Set(bossesBeaten)].sort((a, b) => a - b)
   };
 }
 
@@ -463,7 +594,9 @@ function sanitizeShipping(raw: unknown): SaveData['shipping'] {
       const qty = Math.max(0, Math.min(def.stack, Math.floor(toFinite(entry.qty, 0))));
       if (qty <= 0) continue;
       const quality: Quality =
-        entry.quality === 'silver' || entry.quality === 'gold' ? entry.quality : 'normal';
+        entry.quality === 'silver' || entry.quality === 'gold' || entry.quality === 'iridium'
+          ? entry.quality
+          : 'normal';
       items.push({ itemId, qty, quality });
     }
   }
@@ -494,7 +627,19 @@ function sanitizeHouse(raw: unknown): SaveData['house'] {
   const furniture = Array.isArray(record.furniture)
     ? [...new Set(record.furniture.filter((id): id is string => typeof id === 'string' && FURNITURE_IDS.has(id)))]
     : [];
-  return { furniture };
+  const ownedStyles = Array.isArray(record.styles)
+    ? record.styles.filter((id): id is string => typeof id === 'string' && (WALLPAPER_IDS.has(id) || FLOORING_IDS.has(id)))
+    : [];
+  const owned = [...new Set([...ownedStyles, ...STARTING_ROOM_STYLES])];
+  const wallpaper =
+    typeof record.wallpaper === 'string' && WALLPAPER_IDS.has(record.wallpaper) && owned.includes(record.wallpaper)
+      ? record.wallpaper
+      : DEFAULT_WALLPAPER;
+  const flooring =
+    typeof record.flooring === 'string' && FLOORING_IDS.has(record.flooring) && owned.includes(record.flooring)
+      ? record.flooring
+      : DEFAULT_FLOORING;
+  return { furniture, wallpaper, flooring, styles: owned };
 }
 
 function sanitizeMuseum(raw: unknown): MuseumSave {
@@ -510,6 +655,28 @@ function sanitizeMuseum(raw: unknown): MuseumSave {
     ? [...new Set(record.claimed.filter((id): id is string => typeof id === 'string' && MUSEUM_REWARD_IDS.has(id)))]
     : [];
   return { donated, claimed };
+}
+
+function sanitizeAnimals(raw: unknown[]): SaveData['animals'] {
+  const out: SaveData['animals'] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry) || typeof entry.species !== 'string') continue;
+    const uidValue = typeof entry.uid === 'string' ? entry.uid : 'a_unknown';
+    const parents = Array.isArray(entry.parents)
+      ? entry.parents.filter((p): p is string => typeof p === 'string').slice(0, 2)
+      : undefined;
+    out.push({
+      ...(entry as unknown as SaveData['animals'][number]),
+      uid: uidValue,
+      personality: isPersonalityId(entry.personality)
+        ? entry.personality
+        : personalityForUid(uidValue),
+      pattern: isPatternId(entry.pattern) ? entry.pattern : 'plain',
+      quality: Math.max(1, Math.min(5, Math.floor(toFinite(entry.quality, 1)))),
+      ...(parents && parents.length === 2 ? { parents } : {})
+    });
+  }
+  return out;
 }
 
 function sanitizePet(raw: unknown): PetSave {
@@ -677,7 +844,7 @@ export function migrateSave(raw: unknown): SaveData {
     if (!isRecord(data.mineRun)) data.mineRun = createMineRun();
     if (!isRecord(data.shipping)) data.shipping = { items: [] };
     if (!isRecord(data.family)) data.family = { children: [] };
-    if (!isRecord(data.house)) data.house = { furniture: [] };
+    if (!isRecord(data.house)) data.house = emptyHouse();
     if (!isRecord(data.museum)) data.museum = { donated: [], claimed: [] };
     if (!isRecord(data.pet)) data.pet = { type: null, name: '', affection: 0, lastPetDay: 0 };
     if (typeof data.horseOwned !== 'boolean') data.horseOwned = false;
@@ -707,6 +874,39 @@ export function migrateSave(raw: unknown): SaveData {
     data.version = 16;
   }
 
+  if (version < 17) {
+    // v17 adds wallpaper and flooring. Older saves keep the free styles.
+    data.version = 17;
+  }
+
+  if (version < 18) {
+    // v18 adds roaming world events. They roll on the next morning.
+    if (!isRecord(data.worldEvents)) {
+      data.worldEvents = {
+        key: `${Math.max(1, Math.floor(toFinite(data.year, 1)))}-${
+          typeof data.season === 'string' ? data.season : 'spring'
+        }-${Math.max(1, Math.floor(toFinite(data.day, 1)))}`,
+        claimed: [],
+        baseline: data.stats
+      };
+    }
+    data.version = 18;
+  }
+
+  if (version < 19) {
+    // v19 adds standing orders: the town buys goods off the farmer.
+    if (!isRecord(data.orders)) {
+      data.orders = { dayKey: '', week: 0, done: [], delivered: 0, earned: 0 };
+    }
+    data.version = 19;
+  }
+
+  if (version < 20) {
+    // v20 adds animal traits: personality, coat pattern and breeding quality.
+    // Animals from older saves get them filled in by sanitizeAnimals.
+    data.version = 20;
+  }
+
   data.version = CURRENT_SAVE_VERSION;
   return sanitizeSave(data);
 }
@@ -721,7 +921,9 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
         const itemId = typeof entry.itemId === 'string' ? entry.itemId : '';
         if (!itemId) return null;
         const quality: Quality =
-          entry.quality === 'silver' || entry.quality === 'gold' ? entry.quality : 'normal';
+          entry.quality === 'silver' || entry.quality === 'gold' || entry.quality === 'iridium'
+            ? entry.quality
+            : 'normal';
         return {
           itemId,
           qty: Math.max(0, Math.floor(toFinite(entry.qty, 0))),
@@ -735,6 +937,10 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
   const facings = ['down', 'up', 'left', 'right'] as const;
   const playerRecord: Record<string, unknown> = isRecord(d.player) ? d.player : {};
   const facingValue = playerRecord.facing;
+  const seasonValue: SaveData['season'] = SEASONS.includes(d.season as never)
+    ? (d.season as SaveData['season'])
+    : 'spring';
+  const yearValue = Math.max(1, Math.floor(toFinite(d.year, 1)));
 
   const save: SaveData = {
     version: CURRENT_SAVE_VERSION,
@@ -749,8 +955,8 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
     },
     coins: Math.max(0, Math.floor(toFinite(d.coins, 250))),
     day: Math.min(28, Math.max(1, Math.floor(toFinite(d.day, 1)))),
-    season: SEASONS.includes(d.season as never) ? (d.season as SaveData['season']) : 'spring',
-    year: Math.max(1, Math.floor(toFinite(d.year, 1))),
+    season: seasonValue,
+    year: yearValue,
     minute: Math.min(1439, Math.max(0, Math.floor(toFinite(d.minute, 360)))),
     weather: weathers.includes(d.weather as never)
       ? (d.weather as SaveData['weather'])
@@ -759,9 +965,7 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
     buildings: Array.isArray(d.buildings)
       ? d.buildings.filter((b): b is SaveData['buildings'][number] => isRecord(b) && typeof b.id === 'string')
       : [],
-    animals: Array.isArray(d.animals)
-      ? d.animals.filter((a): a is SaveData['animals'][number] => isRecord(a) && typeof a.species === 'string')
-      : [],
+    animals: Array.isArray(d.animals) ? sanitizeAnimals(d.animals) : [],
     inventory,
     unlockedPlots: Math.max(1, Math.floor(toFinite(d.unlockedPlots, 1))),
     farmhouseLevel: Math.max(1, Math.floor(toFinite(d.farmhouseLevel, 1))),
@@ -827,7 +1031,13 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
     dailyLuck: Math.max(-0.05, Math.min(0.05, toFinite(d.dailyLuck, 0))),
     dailyForecast: typeof d.dailyForecast === 'string' ? d.dailyForecast : '',
     daysAway: Math.max(0, Math.floor(toFinite(d.daysAway, 0))),
-    engagement: sanitizeEngagement(d.engagement)
+    engagement: sanitizeEngagement(d.engagement),
+    seasonTrack: sanitizeSeasonTrack(d.seasonTrack, seasonValue, yearValue),
+    legacy: sanitizeLegacy(d.legacy),
+    neighbourVisits: sanitizeNeighbourVisits(d.neighbourVisits),
+    worldEvents: sanitizeWorldEvents(d.worldEvents),
+    orders: sanitizeOrders(d.orders),
+    places: sanitizePlaces(d.places)
   };
 
   return save;
@@ -963,6 +1173,97 @@ export class SaveManager {
     const raw = localStorage.getItem(LAST_SLOT_KEY);
     const n = raw ? Number(raw) : NaN;
     return Number.isFinite(n) && n >= 1 && n <= SLOT_COUNT ? n : null;
+  }
+
+  // ------------------------------------------------------------- backups
+
+  /** Backup slots live beside the saves, numbered past the playable slots. */
+  static readonly BACKUP_BASE = 100;
+  static readonly BACKUP_COUNT = 3;
+
+  static async saveBackup(index: number, data: SaveData): Promise<void> {
+    const db = await openDb();
+    const record: StoredRecord = {
+      slot: SaveManager.BACKUP_BASE + index,
+      data: { ...data, savedAt: Date.now() }
+    };
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(record);
+    await txDone(tx);
+    db.close();
+  }
+
+  static async loadBackup(index: number): Promise<SaveData | null> {
+    const db = await openDb();
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const request = tx.objectStore(DB_STORE).get(SaveManager.BACKUP_BASE + index);
+    const result = await new Promise<StoredRecord | undefined>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result as StoredRecord | undefined);
+      request.onerror = () => reject(request.error);
+    });
+    await txDone(tx);
+    db.close();
+    if (!result || !result.data) return null;
+    return migrateSave(result.data);
+  }
+
+  static async listBackups(): Promise<
+    Array<{
+      index: number;
+      exists: boolean;
+      savedAt?: number;
+      day?: number;
+      season?: Season;
+      year?: number;
+      coins?: number;
+      name?: string;
+    }>
+  > {
+    const out: Array<{
+      index: number;
+      exists: boolean;
+      savedAt?: number;
+      day?: number;
+      season?: Season;
+      year?: number;
+      coins?: number;
+      name?: string;
+    }> = [];
+    let records: StoredRecord[] = [];
+    if (hasIndexedDB()) {
+      try {
+        const db = await openDb();
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const request = tx.objectStore(DB_STORE).getAll();
+        records = await new Promise<StoredRecord[]>((resolve, reject) => {
+          request.onsuccess = () => resolve((request.result as StoredRecord[]) ?? []);
+          request.onerror = () => reject(request.error);
+        });
+        await txDone(tx);
+        db.close();
+      } catch {
+        records = [];
+      }
+    }
+    for (let i = 1; i <= SaveManager.BACKUP_COUNT; i++) {
+      const rec = records.find((entry) => entry.slot === SaveManager.BACKUP_BASE + i);
+      if (!rec) {
+        out.push({ index: i, exists: false });
+        continue;
+      }
+      const data = rec.data;
+      out.push({
+        index: i,
+        exists: true,
+        savedAt: Number(data.savedAt ?? 0),
+        day: data.day,
+        season: data.season,
+        year: data.year,
+        coins: data.coins,
+        name: data.appearance?.name ?? ''
+      });
+    }
+    return out;
   }
 }
 

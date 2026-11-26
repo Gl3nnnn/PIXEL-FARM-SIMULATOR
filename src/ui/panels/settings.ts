@@ -1,10 +1,25 @@
 import { audio } from '../../systems/audio';
-import { saveSettings } from '../../systems/save';
+import { SaveManager, saveSettings } from '../../systems/save';
+import { SEASON_INFO } from '../../data/definitions';
 import type { UIContext } from '../context';
-import { button, el, section } from '../uiKit';
+import { button, confirmDialog, el, pill, section } from '../uiKit';
+
+interface BackupRow {
+  index: number;
+  exists: boolean;
+  savedAt?: number;
+  day?: number;
+  season?: keyof typeof SEASON_INFO;
+  year?: number;
+  coins?: number;
+  name?: string;
+}
 
 export function renderSettings(ctx: UIContext, root: HTMLElement): void {
   const content = el('div', 'panel-content');
+  let backups: BackupRow[] = [];
+  let backupsLoaded = false;
+
   const makeToggle = (
     label: string,
     value: boolean,
@@ -25,8 +40,19 @@ export function renderSettings(ctx: UIContext, root: HTMLElement): void {
     return row;
   };
 
+  const loadBackups = async (): Promise<void> => {
+    try {
+      backups = (await SaveManager.listBackups()) as BackupRow[];
+    } catch {
+      backups = [];
+    }
+    backupsLoaded = true;
+    renderAll();
+  };
+
   const renderAll = () => {
     content.innerHTML = '';
+
     const audioBox = section('Audio');
     audioBox.appendChild(
       makeToggle('Sound effects', audio.settings.sfx, (next) => {
@@ -87,6 +113,106 @@ export function renderSettings(ctx: UIContext, root: HTMLElement): void {
     );
     content.appendChild(saveSec);
 
+    // --------------------------------------------------------------- backups
+    const backupSec = section(
+      'Backups',
+      'Three spare copies kept in this browser. Restoring one replaces the farm you are playing.'
+    );
+    if (!backupsLoaded) {
+      backupSec.appendChild(el('p', 'hint', 'Reading the backup shelf...'));
+      void loadBackups();
+    } else {
+      for (const slot of backups) {
+        const row = el('div', `backup-row${slot.exists ? '' : ' empty'}`);
+        const text = el('div', 'list-info grow');
+        const title = slot.exists
+          ? `Backup ${slot.index} · ${slot.name ? `${slot.name} · ` : ''}${slot.day ?? 1} ${
+              slot.season ? SEASON_INFO[slot.season].name : 'Spring'
+            }, Y${slot.year ?? 1}`
+          : `Backup ${slot.index} · empty`;
+        text.appendChild(el('strong', undefined, title));
+        text.appendChild(
+          el(
+            'span',
+            'hint',
+            slot.exists
+              ? `${slot.savedAt ? new Date(slot.savedAt).toLocaleString() : 'Unknown time'} · ${slot.coins ?? 0} coins`
+              : 'Write a copy of the farm you are playing into this slot.'
+          )
+        );
+        row.appendChild(text);
+
+        const actions = el('div', 'row-actions');
+        actions.appendChild(
+          button(slot.exists ? 'Overwrite' : 'Save here', {
+            small: true,
+            variant: slot.exists ? 'secondary' : 'primary',
+            onClick: () => {
+              const write = () => {
+                void SaveManager.saveBackup(slot.index, ctx.state.serialize())
+                  .then(() => {
+                    ctx.toast(`Backup ${slot.index} written.`, 'success');
+                    audio.play('click');
+                    return loadBackups();
+                  })
+                  .catch(() => ctx.toast('The browser refused to write that backup.', 'error'));
+              };
+              if (slot.exists) {
+                confirmDialog(
+                  root,
+                  `Overwrite backup ${slot.index}?`,
+                  'The copy in this slot is replaced by the farm you are playing now.',
+                  'Overwrite',
+                  write,
+                  true
+                );
+              } else write();
+            }
+          })
+        );
+        if (slot.exists) {
+          actions.appendChild(
+            button('Restore', {
+              small: true,
+              variant: 'gold',
+              onClick: () => {
+                confirmDialog(
+                  root,
+                  `Restore backup ${slot.index}?`,
+                  'The farm you are playing now is replaced by this copy. Save to another backup first if you want to keep it.',
+                  'Restore',
+                  () => {
+                    void SaveManager.loadBackup(slot.index)
+                      .then((data) => {
+                        if (!data) {
+                          ctx.toast('That backup could not be read.', 'error');
+                          return;
+                        }
+                        ctx.toast('Backup restored.', 'reward');
+                        audio.play('level');
+                        ctx.legacyRestart(data);
+                      })
+                      .catch(() => ctx.toast('That backup could not be read.', 'error'));
+                  },
+                  true
+                );
+              }
+            })
+          );
+        }
+        row.appendChild(actions);
+        backupSec.appendChild(row);
+      }
+      backupSec.appendChild(
+        el(
+          'p',
+          'hint',
+          'Backups stay in this browser. Clearing site data or switching devices leaves them behind.'
+        )
+      );
+    }
+    content.appendChild(backupSec);
+
     const danger = section('Session');
     const exitRow = el('div', 'setting-row');
     exitRow.appendChild(el('span', undefined, 'Return to the main menu'));
@@ -103,11 +229,12 @@ export function renderSettings(ctx: UIContext, root: HTMLElement): void {
     content.appendChild(danger);
 
     const footer = el('div', 'panel-footer');
+    footer.appendChild(pill('Backups are local only'));
     footer.appendChild(button('Close', { onClick: () => ctx.closePanel() }));
     content.appendChild(footer);
   };
 
   root.appendChild(content);
   renderAll();
-  ctx.setPanelRefresh(renderAll);
+  ctx.setPanelRefresh(() => void loadBackups());
 }

@@ -15,9 +15,10 @@ import {
   WORLD_H,
   WORLD_W
 } from '../../data/definitions';
+import { soilName } from '../../data/mutations';
 import { GameState } from '../../systems/gameState';
 import { SaveManager } from '../../systems/save';
-import { audio } from '../../systems/audio';
+import { audio, moodFor } from '../../systems/audio';
 import { clamp, formatTime, tileKey } from '../../systems/util';
 import {
   FLOWERS,
@@ -36,7 +37,7 @@ import {
 } from '../../systems/world';
 import { GameUI } from '../../ui/gameUI';
 import { applyAppearance } from '../textures';
-import type { DaySummary, Facing, Season } from '../../types';
+import type { DaySummary, Facing, SaveData, Season } from '../../types';
 
 interface AnimalView {
   sprite: Phaser.GameObjects.Image;
@@ -258,6 +259,7 @@ export class GameScene extends Phaser.Scene {
       toggleMap: () => this.toggleMinimap(),
       warpHome: () => this.warpHome(),
       actionButton: () => this.useNearby(),
+      legacyRestart: (data) => this.startLegacyFarm(data),
       panelClosed: () => this.resumeNpcWalks()
     });
     this.ui.mount();
@@ -1880,7 +1882,8 @@ export class GameScene extends Phaser.Scene {
     const timing = left === 0 ? 'ready' : `${left} day${left === 1 ? '' : 's'} left`;
     const harvest = def.yieldMin === def.yieldMax ? `${def.yieldMin}` : `${def.yieldMin}-${def.yieldMax}`;
     const fertilized = tile.fertilized ? ' \u00b7 fertilized' : '';
-    const text = `${def.name} \u00b7 ${timing} \u00b7 harvest ${harvest}${fertilized}`;
+    const soil = soilName(tile.soil ?? 0);
+    const text = `${def.name} \u00b7 ${timing} \u00b7 harvest ${harvest}${fertilized} \u00b7 ${soil} soil`;
     if (!this.cropLabel) {
       this.cropLabel = this.add
         .text(0, 0, '', {
@@ -2095,6 +2098,17 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Swaps the running farm for the fresh save a legacy restart built. */
+  private startLegacyFarm(data: SaveData): void {
+    const state = new GameState(data);
+    void SaveManager.save(this.slot, state.serialize())
+      .catch(() => undefined)
+      .then(() => {
+        this.ui?.destroy();
+        this.scene.restart({ state, slot: this.slot });
+      });
+  }
+
   private async saveGame(quiet = false): Promise<void> {
     if (!this.player) return;
     this.state.setPlayer(this.player.x, this.player.y, this.facing);
@@ -2199,6 +2213,12 @@ export class GameScene extends Phaser.Scene {
       source.image.setAlpha(glowAlpha * source.strength * flicker);
     }
     for (const firefly of this.fireflies) firefly.setVisible(night > 0.32 && weather !== 'storm');
+
+    // The soundtrack follows the season, the clock and the sky.
+    audio.setMood(moodFor(String(this.state.data.season), minute, weather));
+    audio.setAmbience(
+      weather === 'rain' || weather === 'storm' ? 'rain' : weather === 'wind' ? 'wind' : night > 0.5 ? 'night' : 'none'
+    );
   }
 
   private createWeather(): void {

@@ -2,7 +2,7 @@
 
 export type Season = 'spring' | 'summer' | 'fall' | 'winter';
 export type Weather = 'sunny' | 'cloudy' | 'rain' | 'storm' | 'snow' | 'wind' | 'fog';
-export type Quality = 'normal' | 'silver' | 'gold';
+export type Quality = 'normal' | 'silver' | 'gold' | 'iridium';
 export type Facing = 'down' | 'up' | 'left' | 'right';
 export type SkillKey = 'farming' | 'animal' | 'crafting' | 'business' | 'fishing' | 'mining';
 
@@ -303,6 +303,8 @@ export interface NpcDef {
   hates: string[];
   lines: string[];
   heartLines: string[];
+  /** One line per season, so the town sounds different as the year turns. */
+  seasonLines?: Partial<Record<Season, string>>;
   desc: string;
 }
 
@@ -356,6 +358,8 @@ export interface TileSave {
   tilled: boolean;
   watered: boolean;
   fertilized: boolean;
+  /** Soil quality from working the same ground: 0 worn to 4 living. */
+  soil?: number;
   crop?: CropSave;
 }
 
@@ -377,6 +381,14 @@ export interface AnimalSave {
   fed: boolean;
   petted: boolean;
   productReady: boolean;
+  /** Inherited personality; older saves get one on load. */
+  personality?: string;
+  /** Inherited coat pattern; 'plain' for older saves. */
+  pattern?: string;
+  /** Breeding quality from 1 (common) to 5 (champion). */
+  quality?: number;
+  /** The two parents' uids when this animal was bred, for the family line. */
+  parents?: string[];
 }
 
 export type QuestDailySave = {
@@ -500,6 +512,17 @@ export interface WeaponDef {
   color: number;
 }
 
+/** Armour worn into the old mine. Defence turns aside part of every blow. */
+export interface ArmorDef {
+  id: string;
+  name: string;
+  defense: number;
+  price: number;
+  unlockLevel: number;
+  desc: string;
+  color: number;
+}
+
 export type MineMonsterKind = 'slime' | 'bat' | 'crab' | 'shadow' | 'golem';
 
 export interface MineMonsterDef {
@@ -523,6 +546,124 @@ export interface MineRunSave {
   weapons: string[];
   elevator: number[];
   monstersDefeated: number;
+  /** Guardians beaten so far, one entry per boss floor cleared. */
+  bossesBeaten?: number[];
+  /** Armour currently worn. */
+  armor?: string;
+  /** Armour owned so far. */
+  armors?: string[];
+}
+
+/** One finished farm, kept for the ledger after a legacy restart. */
+export interface LegacyEntrySave {
+  name: string;
+  year: number;
+  coins: number;
+  level: number;
+  /** What the farm was best known for, one short line. */
+  note: string;
+  /** Real time the legacy was sealed. */
+  at: number;
+}
+
+/**
+ * The legacy ledger: what carries over when a farmer starts the farm again.
+ * Every finished farm adds a permanent bonus to the next one.
+ */
+export interface LegacySave {
+  /** Number of farms finished so far. */
+  generations: number;
+  /** Extra starting coins paid to each new farm. */
+  bonusCoins: number;
+  /** Permanent extra backpack slots. */
+  bonusSlots: number;
+  /** Permanent percentage taken off the energy cost of work, 0 to 0.2. */
+  energyDiscount: number;
+  /** Permanent bonus luck, added to the morning roll. */
+  luckBonus: number;
+  /** Finished farms, newest last. */
+  ledger: LegacyEntrySave[];
+}
+
+/** A neighbour's farm in the valley: a seeded plot you can drop by. */
+export interface NeighbourFarmDef {
+  id: string;
+  farmer: string;
+  farmName: string;
+  specialty: string;
+  /** Seed for the layout, so the farm looks the same every day. */
+  seed: number;
+  /** Colours used for the mini-map art. */
+  tints: string[];
+}
+
+/** Remembers the last in-game day you said hello to a neighbour. */
+export interface NeighbourVisitSave {
+  id: string;
+  lastVisitDay: number;
+}
+
+/** What kind of roaming event turns up on a day. */
+export type WorldEventKind = 'shower' | 'treasure' | 'contest' | 'weather' | 'quest' | 'merchant';
+
+/** One task on the event board: what to do and what it pays. */
+export interface WorldEventTaskDef {
+  id: string;
+  label: string;
+  hint: string;
+  /** Stats that count towards the task. Empty means nothing to do, just claim. */
+  stats: Array<keyof Stats>;
+  target: number;
+  coins: number;
+  xp: number;
+  energy?: number;
+  itemId?: string;
+  itemQty?: number;
+  /** Coins the farmer must pay first, used by the wandering merchant. */
+  price?: number;
+}
+
+/** A roaming event: it shows up on its own date, with its own reward list. */
+export interface WorldEventDef {
+  id: string;
+  name: string;
+  kind: WorldEventKind;
+  desc: string;
+  tasks: WorldEventTaskDef[];
+}
+
+/** The event record for one date, with the stats the day started from. */
+export interface WorldEventSave {
+  /** `year-season-day`, so the record rolls over with the calendar. */
+  key: string;
+  claimed: string[];
+  baseline: Stats;
+}
+
+/** A town trade that buys goods off the farmer at a premium. */
+export interface OrderBuyerDef {
+  id: string;
+  name: string;
+  trade: string;
+  /** Item types this buyer takes. */
+  wants: ItemType[];
+  /** Multiplier over the item's normal sale price. */
+  premium: number;
+  blurb: string;
+}
+
+/** Progress on the order board: what is filled and how much it has paid. */
+export interface OrdersSave {
+  /** `year-season-day`, so the daily orders roll over with the calendar. */
+  dayKey: string;
+  /** The week the standing contract belongs to. */
+  week: number;
+  /** Ids of the orders already filled. */
+  done: string[];
+  /** Items handed over since the farm started. */
+  delivered: number;
+  /** Coins the board has paid out. */
+  earned: number;
 }
 
 export interface ShippingSave {
@@ -560,6 +701,12 @@ export interface FamilySave {
 
 export interface HouseSave {
   furniture: string[];
+  /** The wallpaper currently on the walls. */
+  wallpaper: string;
+  /** The flooring currently underfoot. */
+  flooring: string;
+  /** Room styles bought so far; they can be swapped for free afterwards. */
+  styles: string[];
 }
 
 export type FurnitureBonus = 'energy' | 'luck' | 'capacity' | 'friendship';
@@ -680,6 +827,26 @@ export interface WeeklySave {
   bonusClaimed: boolean;
 }
 
+/** One rung of the season reward track. */
+export interface SeasonTrackRungDef {
+  id: string;
+  /** Season points needed before this prize can be claimed. */
+  points: number;
+  coins: number;
+  xp: number;
+  title: string;
+  itemId?: string;
+  itemQty?: number;
+}
+
+/** Prizes taken from the current season's reward track. */
+export interface SeasonTrackSave {
+  /** The season this ladder belongs to. A new season starts a new ladder. */
+  season: Season;
+  year: number;
+  claimed: string[];
+}
+
 /** Login streak, daily gift and weekly goals: the reasons to come back. */
 export interface EngagementSave {
   /** Real calendar day (YYYY-MM-DD) that the login streak last counted. */
@@ -770,6 +937,25 @@ export interface SaveData {
   daysAway: number;
   /** Login streak, daily gift and weekly goals. */
   engagement: EngagementSave;
+  /** Season reward track: the prizes taken from this season's ladder. */
+  seasonTrack: SeasonTrackSave;
+  /** The legacy ledger: what past farms hand down to this one. */
+  legacy: LegacySave;
+  /** Hello days recorded for the three neighbour farms. */
+  neighbourVisits: NeighbourVisitSave[];
+  /** The roaming event for today, with the tasks already claimed. */
+  worldEvents: WorldEventSave;
+  /** Standing orders: what the town is buying today and this week. */
+  orders: OrdersSave;
+  /** Trips taken out to the far places today. */
+  places: PlaceSave;
+}
+
+export interface PlaceSave {
+  /** The day the trips were last reset, as a day key. */
+  dayKey: string;
+  /** Trips used today, keyed by place id. */
+  trips: Record<string, number>;
 }
 
 export interface Settings {

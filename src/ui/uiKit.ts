@@ -60,7 +60,7 @@ export function itemCell(itemId: string, iconSrc: string, qty?: number, quality:
   const img = iconImg(iconSrc, 42, def?.name ?? itemId);
   wrap.appendChild(img);
   if (quality !== 'normal') {
-    const badge = el('span', `quality-badge ${quality}`, quality === 'gold' ? 'G' : 'S');
+    const badge = el('span', `quality-badge ${quality}`, quality === 'gold' ? 'G' : quality === 'iridium' ? 'I' : 'S');
     wrap.appendChild(badge);
   }
   if (qty !== undefined) {

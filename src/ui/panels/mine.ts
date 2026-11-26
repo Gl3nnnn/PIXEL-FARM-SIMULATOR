@@ -1,8 +1,20 @@
-import { MINE_MAX_FLOOR, WEAPONS } from '../../data/definitions';
-import { audio } from '../../systems/audio';
+import { ARMORS, MINE_MAX_FLOOR, WEAPONS } from '../../data/definitions';
+import { MINE_BOSSES } from '../../systems/mineBosses';
+import { equippedArmor } from '../../systems/adventure';
+import { audio, type SfxName } from '../../systems/audio';
 import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
 import { button, el, pill, progressBar, section } from '../uiKit';
+
+export function sfxFor(result: { ok: boolean; message?: string }): SfxName {
+  if (!result.ok) return 'error';
+  const message = result.message ?? '';
+  if (/falls!/i.test(message)) return 'boss';
+  if (/you hit the/i.test(message)) return 'attack';
+  if (/strikes back|knocks you out/i.test(message)) return 'hit';
+  if (/cracks|break the/i.test(message)) return 'hit';
+  return 'harvest';
+}
 
 export function renderMine(ctx: UIContext, root: HTMLElement): void {
   const content = el('div', 'panel-content');
@@ -11,7 +23,7 @@ export function renderMine(ctx: UIContext, root: HTMLElement): void {
   const act = (result: { ok: boolean; message?: string }) => {
     log = result.message ?? '';
     ctx.toast(log, result.ok ? 'success' : 'error');
-    audio.play(result.ok ? 'harvest' : 'error');
+    audio.play(sfxFor(result));
     if (result.ok) ctx.requestSave();
     render();
   };
@@ -33,13 +45,26 @@ export function renderMine(ctx: UIContext, root: HTMLElement): void {
       )
     );
     header.appendChild(left);
-    header.appendChild(progressBar(run.hp, run.maxHp, `HP ${run.hp} / ${run.maxHp}`, 'hp'));
-    header.appendChild(progressBar(state.energy(), state.maxEnergy(), 'Energy', 'xp'));
+    header.appendChild(progressBar(run.hp, run.maxHp, `HP ${run.hp} / ${run.maxHp}`, 'hp mine-vital'));
+    header.appendChild(
+      progressBar(
+        state.energy(),
+        state.maxEnergy(),
+        `Energy ${formatNumber(state.energy())} / ${formatNumber(state.maxEnergy())}`,
+        'xp mine-vital'
+      )
+    );
     content.appendChild(header);
 
     if (info.weapon) {
       const row = el('div', 'tag-row');
       row.appendChild(pill(`Weapon: ${info.weapon.name} (${info.weapon.damage} dmg)`, 'gold'));
+      row.appendChild(
+        pill(
+          `Armour: ${info.armor.name} (${info.armor.defense} def)`,
+          info.armor.defense > 0 ? 'good' : ''
+        )
+      );
       row.appendChild(pill(`Mining level ${state.skillLevel('mining')}`));
       content.appendChild(row);
     }
@@ -98,7 +123,7 @@ export function renderMine(ctx: UIContext, root: HTMLElement): void {
           const isPlayer = floor.player.x === x && floor.player.y === y;
           let tileType: string = type;
           if (isPlayer) tileType = 'player';
-          else if (monster) tileType = 'monster';
+          else if (monster) tileType = monster.boss ? 'boss' : 'monster';
           else if (rock) tileType = 'rock';
 
           const tile = el('button', `mine-tile ${tileType}`);
@@ -109,11 +134,16 @@ export function renderMine(ctx: UIContext, root: HTMLElement): void {
             label = 'P';
             title = 'You';
           } else if (monster) {
-            label = 'M';
-            title = `${monster.def.name} · ${monster.hp}/${monster.maxHp} HP`;
+            label = monster.boss ? 'B' : 'M';
+            title = monster.boss
+              ? `${monster.def.name} · GUARDIAN · ${monster.hp}/${monster.maxHp} HP`
+              : `${monster.def.name} · ${monster.hp}/${monster.maxHp} HP`;
           } else if (rock) {
             label = 'R';
             title = `${rock.kind} rock · ${rock.hp}/${rock.maxHp} hits`;
+          } else if (type === 'chest') {
+            label = 'C';
+            title = 'Treasure chest · step onto it to open';
           } else if (type === 'ladder') {
             label = 'L';
             title = 'Ladder down';
@@ -179,6 +209,31 @@ export function renderMine(ctx: UIContext, root: HTMLElement): void {
     if (log) {
       content.appendChild(el('p', 'hint center mine-log', log));
     }
+
+    // The guardians: a trophy for every tenth floor cleared.
+    const guardians = section(
+      'Mine guardians',
+      'A big monster holds every tenth floor. Beating one pays coins and leaves a trophy.'
+    );
+    const guardianRow = el('div', 'tag-row');
+    for (const boss of MINE_BOSSES) {
+      const beaten = (run.bossesBeaten ?? []).includes(boss.floor);
+      guardianRow.appendChild(
+        pill(`F${boss.floor} ${boss.name}`, beaten ? 'good' : boss.floor <= run.maxFloor ? 'gold' : '')
+      );
+    }
+    guardians.appendChild(guardianRow);
+    const nextBoss = MINE_BOSSES.find((boss) => boss.floor > run.maxFloor);
+    guardians.appendChild(
+      el(
+        'p',
+        'hint',
+        nextBoss
+          ? `Next guardian: ${nextBoss.name} on floor ${nextBoss.floor}. ${nextBoss.line}`
+          : 'Every guardian has been beaten. The mine is quiet now.'
+      )
+    );
+    content.appendChild(guardians);
 
     // The bottom of the mine holds a treasure room worth one last trip down.
     const summit = state.summitState();
@@ -255,6 +310,58 @@ export function renderMine(ctx: UIContext, root: HTMLElement): void {
     }
     shop.appendChild(grid);
     content.appendChild(shop);
+
+    // Armour: the quiet half of surviving a deeper floor.
+    const armory = section(
+      'Armoury',
+      'Armour turns aside part of every blow. Worn armour is shown under your health bar.'
+    );
+    const worn = equippedArmor(run);
+    armory.appendChild(
+      el('p', 'hint', `Wearing: ${worn.name} (${worn.defense} defence) · ${worn.desc}`)
+    );
+    const armorGrid = el('div', 'card-grid wide');
+    for (const armor of ARMORS) {
+      const owned = (run.armors ?? ['farm_clothes']).includes(armor.id);
+      const card = el('div', 'build-card');
+      const body = el('div', 'shop-info');
+      body.appendChild(el('strong', undefined, armor.name));
+      body.appendChild(el('span', 'hint', `${armor.defense} defence · ${armor.desc}`));
+      const tags = el('div', 'tag-row');
+      if (owned) tags.appendChild(pill('Owned', 'good'));
+      if (run.armor === armor.id || (!run.armor && armor.id === 'farm_clothes')) {
+        tags.appendChild(pill('Worn', 'gold'));
+      }
+      if (state.level < armor.unlockLevel) {
+        tags.appendChild(pill(`Level ${armor.unlockLevel}`, 'warn'));
+      }
+      body.appendChild(tags);
+      card.appendChild(body);
+      const actions = el('div', 'shop-actions');
+      if (owned) {
+        actions.appendChild(
+          button('Wear', {
+            small: true,
+            disabled: run.armor === armor.id,
+            onClick: () => act(state.equipArmor(armor.id))
+          })
+        );
+      } else {
+        actions.appendChild(el('span', 'price', `${armor.price}g`));
+        actions.appendChild(
+          button('Buy', {
+            small: true,
+            variant: 'primary',
+            disabled: state.level < armor.unlockLevel || state.data.coins < armor.price,
+            onClick: () => act(state.buyArmor(armor.id))
+          })
+        );
+      }
+      card.appendChild(actions);
+      armorGrid.appendChild(card);
+    }
+    armory.appendChild(armorGrid);
+    content.appendChild(armory);
 
     const footer = el('div', 'panel-footer');
     footer.appendChild(button('Back to town', { onClick: () => ctx.openPanel('town') }));

@@ -1,4 +1,5 @@
 import {
+  ARMORS,
   ITEMS,
   MINE_FLOOR_H,
   MINE_FLOOR_W,
@@ -6,7 +7,9 @@ import {
   MINE_MONSTERS,
   WEAPONS
 } from '../data/definitions';
+import { bossForFloor } from './mineBosses';
 import type {
+  ArmorDef,
   MineMonsterDef,
   MineNodeKind,
   MineRunSave,
@@ -21,7 +24,7 @@ export const MINE_BASE_HP = 100;
 /** Energy spent entering a new floor. */
 export const MINE_STAIR_COST = 3;
 
-export type MineTile = 'floor' | 'wall' | 'rock' | 'ladder';
+export type MineTile = 'floor' | 'wall' | 'rock' | 'ladder' | 'chest';
 
 export interface MineRock {
   id: string;
@@ -39,6 +42,12 @@ export interface MineMonsterState {
   y: number;
   hp: number;
   maxHp: number;
+  /** True when this is a floor guardian rather than a normal monster. */
+  boss?: boolean;
+  /** Coins paid when the guardian falls. */
+  bossCoins?: number;
+  /** The guardian's trophy, recorded when it is beaten. */
+  bossTrophy?: string;
 }
 
 export interface MineFloorState {
@@ -49,6 +58,8 @@ export interface MineFloorState {
   ladder: { x: number; y: number };
   player: { x: number; y: number };
   steps: number;
+  /** Unopened treasure chests on this floor. */
+  chests?: Array<{ x: number; y: number }>;
 }
 
 export function createMineRun(): MineRunSave {
@@ -59,6 +70,8 @@ export function createMineRun(): MineRunSave {
     maxHp: MINE_BASE_HP,
     weapon: WEAPONS[0].id,
     weapons: [WEAPONS[0].id],
+    armor: ARMORS[0].id,
+    armors: [ARMORS[0].id],
     elevator: [1],
     monstersDefeated: 0
   };
@@ -70,6 +83,15 @@ export function weaponById(id: string): WeaponDef | undefined {
 
 export function equippedWeapon(run: MineRunSave): WeaponDef {
   return weaponById(run.weapon) ?? WEAPONS[0];
+}
+
+export function armorById(id: string): ArmorDef | undefined {
+  return ARMORS.find((armor) => armor.id === id);
+}
+
+/** The armour currently worn, defaulting to plain farm clothes. */
+export function equippedArmor(run: MineRunSave): ArmorDef {
+  return armorById(run.armor ?? '') ?? ARMORS[0];
 }
 
 /** Maximum mine health, improving with the mining skill and house comforts. */
@@ -168,8 +190,46 @@ export function generateMineFloor(
     monsters.push({ uid: uid('mm'), def, x: spot.x, y: spot.y, hp, maxHp: hp });
   }
 
+  // Every ten floors a guardian holds the floor instead of the usual crowd.
+  const boss = bossForFloor(clamped);
+  if (boss && openSpots.length > 0) {
+    const spot = openSpots.pop()!;
+    // Scale from the toughest monster that lives on this floor, so an early
+    // guardian is a fair fight for an early sword.
+    const eligible = MINE_MONSTERS.filter((monster) => monster.minFloor <= clamped);
+    const base = eligible[eligible.length - 1] ?? MINE_MONSTERS[0];
+    const bossDef: MineMonsterDef = {
+      ...base,
+      name: boss.name,
+      hp: Math.round(base.hp * boss.hpMultiplier),
+      damage: Math.round(base.damage * boss.damageMultiplier)
+    };
+    const hp = monsterHp(bossDef, clamped);
+    monsters.unshift({
+      uid: uid('mb'),
+      def: bossDef,
+      x: spot.x,
+      y: spot.y,
+      hp,
+      maxHp: hp,
+      boss: true,
+      bossCoins: boss.coins,
+      bossTrophy: boss.trophy
+    });
+  }
+
   const ladderSpot = openSpots.pop() ?? { x: MINE_FLOOR_W - 2, y: 1 };
   tiles[ladderSpot.y][ladderSpot.x] = 'ladder';
+
+  // A treasure chest waits on most floors, never on the first so a new miner
+  // meets rocks before rewards.
+  const chests: Array<{ x: number; y: number }> = [];
+  const chestChance = clamped >= 2 ? 0.55 + Math.min(0.25, clamped / 200) : 0;
+  if (roll() < chestChance && openSpots.length > 0) {
+    const spot = openSpots.pop()!;
+    tiles[spot.y][spot.x] = 'chest';
+    chests.push(spot);
+  }
 
   return {
     floor: clamped,
@@ -178,7 +238,8 @@ export function generateMineFloor(
     monsters,
     ladder: { x: ladderSpot.x, y: ladderSpot.y },
     player,
-    steps: 0
+    steps: 0,
+    chests
   };
 }
 
@@ -204,4 +265,34 @@ export function rockLoot(
 
 export function isArtifact(itemId: string): boolean {
   return ITEMS[itemId]?.type === 'artifact';
+}
+
+/**
+ * What a treasure chest on a given floor holds. Chests pay coins and a small
+ * pile of goods, and deeper floors hold better prizes.
+ */
+export function chestReward(
+  floor: number,
+  rng: () => number = Math.random
+): { coins: number; loot: Array<{ itemId: string; qty: number }> } {
+  const coins = Math.round((30 + floor * 12) * (0.8 + rng() * 0.5));
+  const loot: Array<{ itemId: string; qty: number }> = [];
+  if (floor >= 3) loot.push({ itemId: 'stone', qty: 1 + Math.floor(rng() * 3) });
+  if (floor >= 8) {
+    const ore = floor >= 60 ? 'gold_ore' : floor >= 25 ? 'iron_ore' : 'copper_ore';
+    loot.push({ itemId: ore, qty: 1 + Math.floor(rng() * 2) });
+  }
+  const artifactChance = 0.24 + Math.min(0.2, floor / 300);
+  if (rng() < artifactChance) {
+    const artifacts = [
+      'artifact_pottery',
+      'artifact_coin',
+      'artifact_doll',
+      'artifact_scroll',
+      'artifact_seed'
+    ];
+    loot.push({ itemId: artifacts[Math.floor(rng() * artifacts.length)], qty: 1 });
+  }
+  if (rng() < 0.22) loot.push({ itemId: 'bait', qty: 1 + Math.floor(rng() * 2) });
+  return { coins, loot };
 }

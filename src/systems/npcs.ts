@@ -139,6 +139,44 @@ export function npcStatus(save: SaveData, npc: NpcDef): string {
 
 export function npcLine(npc: NpcDef, save: SaveData): string {
   const points = save.npcs[npc.id]?.friendship ?? 0;
+  const seasonal = npc.seasonLines?.[save.season];
+  if (seasonal) return seasonal;
   const index = Math.min(npc.lines.length - 1, Math.floor(points / 250));
   return npc.lines[Math.max(0, index)];
+}
+
+export type GiftTier = 'love' | 'like' | 'neutral' | 'hate' | 'unknown';
+
+/** How a villager feels about one item: loves, likes, neutral, or hates. */
+export function giftTier(npc: NpcDef, itemId: string): GiftTier {
+  if (!ITEMS[itemId]) return 'unknown';
+  if (npc.loves.includes(itemId)) return 'love';
+  if (npc.likes.includes(itemId)) return 'like';
+  if (npc.hates.includes(itemId)) return 'hate';
+  return 'neutral';
+}
+
+/**
+ * Friendship gained by handing over one item. A birthday doubles it, and a
+ * loved gift is worth far more than a liked one, so picking a gift matters.
+ */
+export function giftFriendship(npc: NpcDef, itemId: string, save: SaveData): number {
+  const tier = giftTier(npc, itemId);
+  const base = tier === 'love' ? 60 : tier === 'like' ? 25 : tier === 'hate' ? -20 : 4;
+  return isNpcBirthday(npc, save) && base > 0 ? base * 2 : base;
+}
+
+/** A short read of what just happened, for the message after a gift. */
+export function giftReaction(npc: NpcDef, itemId: string): string {
+  const item = ITEMS[itemId];
+  switch (giftTier(npc, itemId)) {
+    case 'love':
+      return `${npc.name} beams at the ${item.name}. "This is exactly what I hoped for."`;
+    case 'like':
+      return `${npc.name} smiles. "The ${item.name} is a lovely thought."`;
+    case 'hate':
+      return `${npc.name} takes the ${item.name} with a tight nod. "Ah. Thank you, I suppose."`;
+    default:
+      return `${npc.name} thanks you for the ${item.name}.`;
+  }
 }

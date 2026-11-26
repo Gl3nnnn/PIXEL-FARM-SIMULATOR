@@ -1,4 +1,5 @@
 import { BUILDINGS, FURNITURE } from '../../data/definitions';
+import { FLOORING, WALLPAPERS, roomStyleBackground } from '../../systems/roomDecor';
 import { audio } from '../../systems/audio';
 import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
@@ -161,6 +162,70 @@ export function renderHomestead(ctx: UIContext, root: HTMLElement): void {
     horseRow.appendChild(horseActions);
     horseSec.appendChild(horseRow);
     content.appendChild(horseSec);
+
+    // ------------------------------------------------------- walls and floors
+    const buildRoom = (): HTMLElement => {
+      const sec = section('Walls & floors', 'Buy a style once, then swap it any time for free.');
+      const wallDef = WALLPAPERS.find((entry) => entry.id === house.wallpaper) ?? WALLPAPERS[0];
+      const floorDef = FLOORING.find((entry) => entry.id === house.flooring) ?? FLOORING[0];
+
+      const preview = el('div', 'room-preview');
+      const wallTop = el('div', 'room-wall');
+      wallTop.style.background = roomStyleBackground(wallDef);
+      const floorTop = el('div', 'room-floor');
+      floorTop.style.background = roomStyleBackground(floorDef);
+      preview.appendChild(wallTop);
+      preview.appendChild(floorTop);
+      const plaque = el('div', 'room-preview-label');
+      plaque.appendChild(el('span', undefined, wallDef.name));
+      plaque.appendChild(el('span', 'hint', floorDef.name));
+      preview.appendChild(plaque);
+      sec.appendChild(preview);
+
+      const gridOf = (
+        title: string,
+        entries: { def: typeof WALLPAPERS[number]; owned: boolean }[],
+        current: string
+      ): void => {
+        const head = el('div', 'room-style-head');
+        head.appendChild(el('strong', undefined, title));
+        const list = el('div', 'room-style-grid');
+        for (const entry of entries) {
+          const swatch = el('button', 'room-style');
+          swatch.type = 'button';
+          swatch.style.background = roomStyleBackground(entry.def);
+          swatch.title = `${entry.def.name} - ${entry.def.desc}`;
+          if (entry.def.id === current) swatch.classList.add('is-current');
+          if (!entry.owned) swatch.classList.add('is-locked');
+          const tag = el('span', 'room-style-name', entry.def.name);
+          swatch.appendChild(tag);
+          const cost = el(
+            'span',
+            'room-style-cost',
+            entry.owned ? (entry.def.id === current ? 'In place' : 'Owned') : `${formatNumber(entry.def.cost)}g`
+          );
+          swatch.appendChild(cost);
+          swatch.addEventListener('click', () => {
+            const result = entry.owned
+              ? state.applyRoomStyle(entry.def.id)
+              : state.buyRoomStyle(entry.def.id);
+            ctx.toast(result.message ?? '', result.ok ? 'reward' : 'error');
+            audio.play(result.ok ? 'level' : 'error');
+            if (result.ok) ctx.requestSave();
+            render();
+          });
+          if (!entry.owned && d.coins < entry.def.cost) swatch.classList.add('is-priced-out');
+          list.appendChild(swatch);
+        }
+        head.appendChild(list);
+        sec.appendChild(head);
+      };
+
+      gridOf('Wallpaper', house.wallpapers, house.wallpaper);
+      gridOf('Flooring', house.floors, house.flooring);
+      return sec;
+    };
+    content.appendChild(buildRoom());
 
     // -------------------------------------------------------------- furniture
     const decor = section(

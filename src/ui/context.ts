@@ -1,7 +1,13 @@
 import type { GameState } from '../systems/gameState';
+import type { SaveData } from '../types';
 
 export interface UIContext {
   state: GameState;
+  /**
+   * Seals the current farm and carries on with the fresh save the restart built.
+   * The scene owns the swapping, so the panel only asks for it.
+   */
+  legacyRestart(data: SaveData): void;
   icon(itemId: string): string;
   texture(key: string): string;
   toast(message: string, kind?: 'info' | 'success' | 'error' | 'reward'): void;

@@ -27,7 +27,19 @@ const TYPE_ORDER: Record<string, number> = {
   crafted: 9
 };
 
-const QUALITY_ORDER: Record<Quality, number> = { gold: 0, silver: 1, normal: 2 };
+const QUALITY_ORDER: Record<Quality, number> = { iridium: 0, gold: 1, silver: 2, normal: 3 };
+
+/** Filter chips shown above the backpack. Each chip matches one or more item types. */
+const CATEGORIES: Array<{ id: string; label: string; types: string[] }> = [
+  { id: 'all', label: 'All', types: [] },
+  { id: 'tools', label: 'Tools', types: ['tool', 'fertilizer', 'feed'] },
+  { id: 'seeds', label: 'Seeds', types: ['seed'] },
+  { id: 'crops', label: 'Crops', types: ['crop'] },
+  { id: 'animal', label: 'Animal', types: ['product'] },
+  { id: 'fish', label: 'Fish', types: ['fish'] },
+  { id: 'ore', label: 'Ore', types: ['ore', 'material'] },
+  { id: 'made', label: 'Crafted', types: ['crafted'] }
+];
 
 /** Groups stacks by type, then name, then quality. Empty slots move to the end. */
 function sortInventory(inventory: Array<InventoryStack | null>): void {
@@ -49,15 +61,25 @@ export function renderInventory(ctx: UIContext, root: HTMLElement): void {
   const content = el('div', 'panel-content');
   let selected = -1;
   let query = '';
-  // One entry per backpack slot, so typing in the search dims slots without redrawing the panel.
+  let category = 'all';
+  // One entry per backpack slot, so typing in the search or picking a chip dims slots without redrawing.
   let slotEls: HTMLElement[] = [];
   let slotNames: string[] = [];
+  let slotTypes: string[] = [];
 
   const applyFilter = (): void => {
     const q = query.trim().toLowerCase();
+    const types = CATEGORIES.find((c) => c.id === category)?.types ?? [];
     slotEls.forEach((slot, i) => {
-      const name = slotNames[i] ?? '';
-      slot.style.opacity = !q || name.includes(q) ? '' : '0.25';
+      const type = slotTypes[i] ?? '';
+      // Empty slots never dim: a dimmed empty slot looks broken rather than filtered out.
+      if (!type) {
+        slot.style.opacity = '';
+        return;
+      }
+      const matchesName = !q || (slotNames[i] ?? '').includes(q);
+      const matchesType = types.length === 0 || types.includes(type);
+      slot.style.opacity = matchesName && matchesType ? '' : '0.25';
     });
   };
 
@@ -104,16 +126,36 @@ export function renderInventory(ctx: UIContext, root: HTMLElement): void {
     searchBar.appendChild(pill(`Bag value ${formatNumber(bagValue)}g`, 'gold'));
     content.appendChild(searchBar);
 
+    // Category chips: a fast way to find the seeds or the ore without typing.
+    const chipRow = el('div', 'inv-filters');
+    CATEGORIES.forEach((cat) => {
+      const chip = button(cat.label, {
+        small: true,
+        variant: category === cat.id ? 'primary' : 'secondary',
+        onClick: () => {
+          category = cat.id;
+          audio.play('click');
+          render();
+        }
+      });
+      chip.classList.add('inv-filter-chip');
+      chip.setAttribute('aria-pressed', category === cat.id ? 'true' : 'false');
+      chipRow.appendChild(chip);
+    });
+    content.appendChild(chipRow);
+
     const layout = el('div', 'inventory-layout');
     const grid = el('div', 'inventory-grid');
     slotEls = [];
     slotNames = [];
+    slotTypes = [];
     for (let i = 0; i < state.capacity(); i++) {
       const stack = state.data.inventory[i] ?? null;
       const slot = el('button', `inv-slot${selected === i ? ' selected' : ''}`);
       slot.type = 'button';
       slotEls.push(slot);
       slotNames.push('');
+      slotTypes.push(stack ? (ITEMS[stack.itemId]?.type ?? '') : '');
       if (stack) {
         const def = ITEMS[stack.itemId];
         const label = def ? itemLabel(stack.itemId, stack.quality) : stack.itemId;

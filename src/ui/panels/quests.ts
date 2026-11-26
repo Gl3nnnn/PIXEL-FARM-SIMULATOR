@@ -1,8 +1,9 @@
-import { ACHIEVEMENTS, DAILY_TEMPLATES, MAIN_QUESTS } from '../../data/definitions';
+import { ACHIEVEMENTS, DAILY_TEMPLATES, ITEMS, MAIN_QUESTS, SEASON_INFO } from '../../data/definitions';
 import { audio } from '../../systems/audio';
 import { readSeasonalContract } from '../../systems/festivals';
 import { LOGIN_GIFT, WEEKLY_BONUS, readWeeklyGoal, weekDaysLeft, weeklyGoalProgress } from '../../systems/engagement';
 import { metricValue } from '../../systems/quests';
+import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
 import {
   button,
@@ -30,6 +31,7 @@ export function renderQuests(ctx: UIContext, root: HTMLElement): void {
       const info = state.mainQuestState(quest);
       if (info.complete && !info.claimed) mainReady.push(quest.id);
     }
+    const seasonReady = state.seasonTrackBoard().ready;
     content.appendChild(
       tabs(
         [
@@ -37,7 +39,8 @@ export function renderQuests(ctx: UIContext, root: HTMLElement): void {
           dailyReady.length > 0 ? `Daily (${dailyReady.length})` : 'Daily',
           mainReady.length > 0 ? `Main Quests (${mainReady.length})` : 'Main Quests',
           'Achievements',
-          'Weekly'
+          'Weekly',
+          seasonReady > 0 ? `Season (${seasonReady})` : 'Season'
         ],
         tab,
         (i) => {
@@ -350,7 +353,7 @@ export function renderQuests(ctx: UIContext, root: HTMLElement): void {
         content.appendChild(row);
       }
       content.appendChild(el('p', 'hint center', 'Achievements unlock automatically and reward coins instantly.'));
-    } else {
+    } else if (tab === 4) {
       const board = state.weeklyBoard();
       const d = state.data;
       const weekInfo = el('div', 'festival-head weekly-head');
@@ -446,6 +449,91 @@ export function renderQuests(ctx: UIContext, root: HTMLElement): void {
       content.appendChild(bonus);
       content.appendChild(
         el('p', 'hint center', 'A new set of weekly goals starts every seven days.')
+      );
+    } else {
+      const ladder = state.seasonTrackBoard();
+      const seasonName = SEASON_INFO[ladder.season].name;
+      const head = el('div', 'festival-head season-track-head');
+      const headText = el('div', 'list-info grow');
+      headText.appendChild(el('strong', undefined, `${seasonName} Season Track · Year ${ladder.year}`));
+      headText.appendChild(
+        el(
+          'span',
+          'hint',
+          'Every harvest, catch and sale fills the ladder. A new ladder starts with each season.'
+        )
+      );
+      head.appendChild(headText);
+      const headPills = el('div', 'row-actions');
+      headPills.appendChild(pill(`${formatNumber(ladder.points)} season points`, 'gold'));
+      headPills.appendChild(
+        pill(`${ladder.claimedCount}/${ladder.rungs.length} claimed`, 'good')
+      );
+      head.appendChild(headPills);
+      content.appendChild(head);
+
+      const nextRung = ladder.rungs.find((rung) => !rung.claimed);
+      if (nextRung) {
+        content.appendChild(
+          progressBar(
+            Math.min(ladder.points, nextRung.points),
+            nextRung.points,
+            `${Math.min(ladder.points, nextRung.points)}/${nextRung.points} to "${nextRung.title}"`,
+            'gold'
+          )
+        );
+      } else {
+        content.appendChild(el('p', 'hint center', 'Every prize on this ladder is claimed. Well done!'));
+      }
+
+      for (const rung of ladder.rungs) {
+        const row = el(
+          'div',
+          `quest-row season-rung${rung.claimed ? ' claimed' : rung.unlocked ? ' complete' : ''}`
+        );
+        const text = el('div', 'list-info grow');
+        text.appendChild(el('strong', undefined, rung.title));
+        text.appendChild(el('span', 'hint', `${formatNumber(rung.points)} season points`));
+        text.appendChild(
+          progressBar(
+            Math.min(ladder.points, rung.points),
+            rung.points,
+            rung.unlocked ? 'Reached' : 'Locked'
+          )
+        );
+        row.appendChild(text);
+        const actions = el('div', 'row-actions');
+        actions.appendChild(pill(`+${rung.coins}g`, 'gold'));
+        if (rung.itemId && rung.itemQty) {
+          actions.appendChild(pill(`${ITEMS[rung.itemId]?.name ?? rung.itemId} ×${rung.itemQty}`));
+        }
+        if (rung.claimed) {
+          actions.appendChild(pill('Claimed', 'good'));
+        } else {
+          actions.appendChild(
+            button('Claim', {
+              small: true,
+              variant: 'primary',
+              disabled: !rung.unlocked,
+              onClick: () => {
+                const result = state.claimSeasonPrize(rung.id);
+                ctx.toast(result.message ?? '', result.ok ? 'reward' : 'error');
+                audio.play(result.ok ? 'coin' : 'error');
+                if (result.ok) ctx.requestSave();
+                render();
+              }
+            })
+          );
+        }
+        row.appendChild(actions);
+        content.appendChild(row);
+      }
+      content.appendChild(
+        el(
+          'p',
+          'hint center',
+          'The ladder resets when the season changes, so the last prizes are worth saving for.'
+        )
       );
     }
 

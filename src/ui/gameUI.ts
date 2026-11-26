@@ -24,6 +24,11 @@ import { renderMine } from './panels/mine';
 import { renderShipping } from './panels/shipping';
 import { renderMuseum } from './panels/museum';
 import { renderHomestead } from './panels/homestead';
+import { renderNeighbours } from './panels/neighbours';
+import { renderLegacy } from './panels/legacy';
+import { renderEvents } from './panels/events';
+import { renderOrders } from './panels/orders';
+import { renderPlaces } from './panels/places';
 import { npcLine } from '../systems/npcs';
 import type Phaser from 'phaser';
 
@@ -40,6 +45,8 @@ export interface GameUIHandlers {
   toggleMap(): void;
   warpHome(): void;
   actionButton(): void;
+  /** Replaces the farm with a fresh save, after a legacy restart. */
+  legacyRestart(data: SaveData): void;
   panelClosed?(): void;
 }
 
@@ -67,6 +74,11 @@ const PANEL_META: Record<string, { title: string; subtitle: string }> = {
   shipping: { title: 'Shipping Bin', subtitle: 'Leave goods overnight and the trader sells them by morning.' },
   museum: { title: 'Town Museum', subtitle: 'Donate artifacts and claim the curator rewards.' },
   home: { title: 'Homestead', subtitle: 'Family, pets, the stable, and furniture for the farmhouse.' },
+  neighbours: { title: 'Neighbour Farms', subtitle: 'Three farms along the valley road. Say hello once a day.' },
+  legacy: { title: 'Legacy', subtitle: 'Seal this farm and hand its gains to the next one.' },
+  events: { title: 'Valley Events', subtitle: 'What is happening in the valley today, and what it pays.' },
+  orders: { title: 'Order Board', subtitle: 'Fill orders the town posted, and deliver the weekly contract.' },
+  places: { title: 'Far Places', subtitle: 'Walk beyond the farm gate for goods the farm cannot grow.' },
   settings: { title: 'Settings', subtitle: 'Adjust sound and manage your local save.' }
 };
 
@@ -81,7 +93,13 @@ export class GameUI {
   private questBadge!: HTMLElement;
   private moreBadge!: HTMLElement;
   /** Small counters inside the More menu, on the People, Town and Community entries. */
-  private moreItemBadges: { people?: HTMLElement; town?: HTMLElement; mail?: HTMLElement } = {};
+  private moreItemBadges: {
+    people?: HTMLElement;
+    town?: HTMLElement;
+    mail?: HTMLElement;
+    events?: HTMLElement;
+    orders?: HTMLElement;
+  } = {};
   private dateEl!: HTMLElement;
   private clockEl!: HTMLElement;
   private weatherEl!: HTMLElement;
@@ -148,6 +166,11 @@ export class GameUI {
     shipping: renderShipping,
     museum: renderMuseum,
     home: renderHomestead,
+    neighbours: renderNeighbours,
+    legacy: renderLegacy,
+    events: renderEvents,
+    orders: renderOrders,
+    places: renderPlaces,
     settings: renderSettings
   };
 
@@ -186,7 +209,8 @@ export class GameUI {
       isBuildMode: () => this.buildMode,
       setPanelRefresh: (fn) => {
         this.panelRefresh = fn;
-      }
+      },
+      legacyRestart: (data) => this.handlers.legacyRestart(data)
     };
   }
 
@@ -265,7 +289,12 @@ export class GameUI {
     this.navMoreButton.appendChild(this.moreBadge);
     this.navMoreMenu = el('div', 'nav-more-menu hidden');
     this.navMoreMenu.setAttribute('role', 'menu');
-    const moreItem = (label: string, panel: string, key?: string, badge?: 'people' | 'town' | 'mail') => {
+    const moreItem = (
+      label: string,
+      panel: string,
+      key?: string,
+      badge?: 'people' | 'town' | 'mail' | 'events' | 'orders'
+    ) => {
       const item = el('button', 'nav-more-item');
       item.type = 'button';
       item.setAttribute('role', 'menuitem');
@@ -294,6 +323,11 @@ export class GameUI {
     moreItem('Old Mine', 'mine', 'N');
     moreItem('Shipping', 'shipping', 'V');
     moreItem('Homestead', 'home', 'O');
+    moreItem('Neighbours', 'neighbours');
+    moreItem('Events', 'events', undefined, 'events');
+    moreItem('Order Board', 'orders', undefined, 'orders');
+    moreItem('Far Places', 'places');
+    moreItem('Legacy', 'legacy');
     moreItem('Statistics', 'stats');
     this.navMoreMenu.appendChild(el('div', 'nav-more-sep'));
     const bedItem = el('button', 'nav-more-item');
@@ -837,6 +871,61 @@ export class GameUI {
       }
       this.panelContent.appendChild(requestSection);
 
+      const giftSection = el('div', 'gift-section');
+      giftSection.appendChild(el('h4', undefined, 'Give a gift'));
+      const giftedToday = current.record.giftedDay === this.state.today;
+      if (giftedToday) {
+        giftSection.appendChild(el('p', 'hint', `You already gave ${current.npc.name} a gift today.`));
+      } else if (!current.available) {
+        giftSection.appendChild(el('p', 'hint', `${current.npc.name} is not here right now.`));
+      } else {
+        giftSection.appendChild(
+          el(
+            'p',
+            'hint',
+            'One gift a day. Loved gifts build friendship fastest, disliked ones set it back.'
+          )
+        );
+      }
+      const options = this.state.giftOptions(id).filter((option) => option.giftable);
+      if (options.length === 0) {
+        giftSection.appendChild(el('p', 'hint', 'Nothing in the bag suits a gift right now.'));
+      } else {
+        const giftGrid = el('div', 'gift-grid');
+        for (const option of options) {
+          const tierLabel =
+            option.tier === 'love'
+              ? 'Loves'
+              : option.tier === 'like'
+                ? 'Likes'
+                : option.tier === 'hate'
+                  ? 'Dislikes'
+                  : 'Neutral';
+          const disabled = giftedToday || !current.available;
+          giftGrid.appendChild(
+            button(`${option.name} ×${option.qty} · ${tierLabel}`, {
+              small: true,
+              variant: 'primary',
+              disabled,
+              title: disabled
+                ? giftedToday
+                  ? 'Already gifted today.'
+                  : 'Not here right now.'
+                : `Gift the ${option.name} to ${current.npc.name}.`,
+              onClick: () => {
+                const result = this.state.giveNpcGift(id, option.itemId);
+                this.toast(result.message ?? '', result.ok ? 'reward' : 'error');
+                audio.play(result.ok ? 'coin' : 'error');
+                if (result.ok) void this.requestSave();
+                render();
+              }
+            })
+          );
+        }
+        giftSection.appendChild(giftGrid);
+      }
+      this.panelContent.appendChild(giftSection);
+
       const footer = el('div', 'panel-footer');
       if (
         current.hearts >= 10 &&
@@ -879,7 +968,7 @@ export class GameUI {
     }
     this.closeFishingGame();
     this.state.paused = true;
-    audio.play('click');
+    audio.play('fishcast');
 
     const overlay = el('div', 'fishing-overlay');
     const box = el('div', 'fishing-box');
@@ -1013,7 +1102,7 @@ export class GameUI {
       biting = true;
       status.textContent = 'Bite! Hold Reel to keep the hook on the fish.';
       reel.disabled = false;
-      audio.play('click');
+      audio.play('fishbite');
       last = 0;
       this.fishingRaf = window.requestAnimationFrame(loop);
     }, 900 + Math.random() * 900);
@@ -1035,7 +1124,7 @@ export class GameUI {
         if (caught.ok) {
           status.textContent = `Caught a ${caught.name}!`;
           result.textContent = `${caught.message ?? ''} +10 fishing XP.`;
-          audio.play('harvest');
+          audio.play('fishcatch');
           void this.requestSave();
         } else {
           status.textContent = 'The line went slack.';
@@ -1147,6 +1236,8 @@ export class GameUI {
     this.paintBadge(this.moreItemBadges.people, more.people, 'visitor requests ready');
     this.paintBadge(this.moreItemBadges.town, more.town, 'town rewards ready');
     this.paintBadge(this.moreItemBadges.mail, more.mail, 'unread letters in the mailbox');
+    this.paintBadge(this.moreItemBadges.events, more.events, 'event rewards ready');
+    this.paintBadge(this.moreItemBadges.orders, more.orders, 'orders ready to fill');
   }
 
   /** Draws one reminder dot: the count, the hidden state and its spoken label. */
