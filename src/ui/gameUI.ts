@@ -16,6 +16,7 @@ import { renderQuests } from './panels/quests';
 import { renderAlmanac } from './panels/almanac';
 import { renderStats } from './panels/stats';
 import { renderSettings } from './panels/settings';
+import { renderHelp } from './panels/help';
 import { renderFestival } from './panels/festival';
 import { renderPeople } from './panels/people';
 import { renderCommunity } from './panels/community';
@@ -79,7 +80,8 @@ const PANEL_META: Record<string, { title: string; subtitle: string }> = {
   events: { title: 'Valley Events', subtitle: 'What is happening in the valley today, and what it pays.' },
   orders: { title: 'Order Board', subtitle: 'Fill orders the town posted, and deliver the weekly contract.' },
   places: { title: 'Far Places', subtitle: 'Walk beyond the farm gate for goods the farm cannot grow.' },
-  settings: { title: 'Settings', subtitle: 'Adjust sound and manage your local save.' }
+  settings: { title: 'Settings', subtitle: 'Adjust sound and manage your local save.' },
+  help: { title: 'Help & Controls', subtitle: 'How to play, every shortcut, and what each panel does.' }
 };
 
 export class GameUI {
@@ -171,7 +173,8 @@ export class GameUI {
     events: renderEvents,
     orders: renderOrders,
     places: renderPlaces,
-    settings: renderSettings
+    settings: renderSettings,
+    help: renderHelp
   };
 
   private readonly ctx: UIContext;
@@ -266,7 +269,8 @@ export class GameUI {
       mk('Market', 'market', 'M'),
       mk('Bag', 'inventory', 'I'),
       mk('Build', 'build', 'B'),
-      mk('Quests', 'quests', 'Q')
+      mk('Quests', 'quests', 'Q'),
+      mk('Help', 'help', '?')
     );
 
     this.navMore = el('div', 'nav-more');
@@ -329,6 +333,7 @@ export class GameUI {
     moreItem('Far Places', 'places');
     moreItem('Legacy', 'legacy');
     moreItem('Statistics', 'stats');
+    moreItem('Help & Controls', 'help', '?');
     this.navMoreMenu.appendChild(el('div', 'nav-more-sep'));
     const bedItem = el('button', 'nav-more-item');
     bedItem.type = 'button';
@@ -1449,6 +1454,14 @@ export class GameUI {
       })
     );
     actions.appendChild(
+      button('Help & Controls', {
+        onClick: () => {
+          this.closePause();
+          this.openPanel('help');
+        }
+      })
+    );
+    actions.appendChild(
       button('Main menu', {
         variant: 'danger',
         onClick: () => this.confirmExit()
@@ -1470,10 +1483,11 @@ export class GameUI {
     const controls = el('div', 'controls-help');
     controls.innerHTML = `
       <h3>Controls</h3>
-      <p><b>Move</b> WASD / arrow keys · <b>Use</b> click the world</p>
-      <p><b>Hotbar</b> 1–0 · <b>Shop</b> H · <b>Market</b> M · <b>Bag</b> I · <b>Build</b> B · <b>Craft</b> C</p>
-      <p><b>Quests</b> Q · <b>Almanac</b> L</p>
-      <p><b>Pause</b> Esc · <b>Sleep</b> button in the HUD, or Go to bed in the menus</p>
+      <p><b>Move</b> WASD / arrow keys · <b>Use</b> click the world · <b>Zoom</b> mouse wheel</p>
+      <p><b>Hotbar</b> 1–0 · <b>Harvest</b> G (whole field: R at a gate) · <b>Feed</b> F · <b>Collect</b> E · <b>Map</b> P</p>
+      <p><b>Shop</b> H · <b>Market</b> M · <b>Bag</b> I · <b>Build</b> B · <b>Craft</b> C · <b>Quests</b> Q · <b>Almanac</b> L</p>
+      <p><b>People</b> T · <b>Community</b> U · <b>Town</b> Y · <b>Mine</b> N · <b>Shipping</b> V · <b>Homestead</b> O · <b>Museum</b> X</p>
+      <p><b>Help</b> ? · <b>Pause</b> Esc · <b>Sleep</b> button in the HUD, or Go to bed in the menus</p>
       <p class="hint">Mobile: joystick and USE button appear on touch screens.</p>
     `;
     body.appendChild(controls);
@@ -1574,7 +1588,8 @@ export class GameUI {
       return;
     }
     if (e.key === '?') {
-      this.notify('Controls: WASD or arrows move. Click or drag with a tool. G harvest, F feed, E collect. Mouse wheel zooms. 1-0 pick items. H shop, M market, P map, I inventory, B build, Q quests, L almanac, T people, C craft, Y town, N mine, V shipping, O homestead. Esc menu.', 'info');
+      e.preventDefault();
+      this.openPanel('help');
       return;
     }
     if (e.key >= '0' && e.key <= '9') {

@@ -3,7 +3,7 @@ import { iconKeyFor, upgradeIconKeyFor } from '../../game/textures';
 import { audio } from '../../systems/audio';
 import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
-import { button, el, iconImg, pill, section, tabs } from '../uiKit';
+import { button, el, iconImg, pill, searchBox, section, tabs } from '../uiKit';
 
 const TOOL_EFFECT_LABEL: Record<string, string> = {
   till: 'Tilling',
@@ -17,29 +17,68 @@ const TOOL_EFFECT_LABEL: Record<string, string> = {
 
 export function renderShop(ctx: UIContext, root: HTMLElement): void {
   let tab = 0;
+  let query = '';
+  let seedFilter: 'all' | 'season' | 'affordable' = 'all';
   const content = el('div', 'panel-content');
+  const body = el('div');
+  const searchRow = el('div', 'panel-toolbar panel-search-row');
+  searchRow.appendChild(
+    searchBox('Search seeds, tools, upgrades…', (value) => {
+      query = value;
+      render();
+    })
+  );
+  content.append(searchRow, body);
+  const matches = (...texts: Array<string | undefined>): boolean => {
+    const q = query.trim().toLowerCase();
+    return !q || texts.filter(Boolean).join(' ').toLowerCase().includes(q);
+  };
 
   const render = () => {
-    content.innerHTML = '';
+    body.innerHTML = '';
     const state = ctx.state;
     const toolbar = el('div', 'panel-toolbar');
     toolbar.appendChild(
       el('p', 'hint', `Farming level ${levelFromXp(state.data.xp.farming)} · Farmer level ${state.level}`)
     );
     toolbar.appendChild(el('div', 'inline-coins', `${formatNumber(state.data.coins)} coins`));
-    content.appendChild(toolbar);
-    content.appendChild(tabs(['Seeds', 'Supplies', 'Tools', 'Upgrades'], tab, (i) => {
+    body.appendChild(toolbar);
+    body.appendChild(tabs(['Seeds', 'Supplies', 'Tools', 'Upgrades'], tab, (i) => {
       tab = i;
       render();
     }));
 
     if (tab === 0) {
       const sec = section('Seeds', 'Season restrictions apply unless you own a greenhouse.');
+      const chipRow = el('div', 'inv-filters');
+      const chipFor = (id: typeof seedFilter, label: string): HTMLButtonElement => {
+        const chip = button(label, {
+          small: true,
+          variant: seedFilter === id ? 'primary' : 'secondary',
+          onClick: () => {
+            seedFilter = id;
+            audio.play('click');
+            render();
+          }
+        });
+        chip.classList.add('inv-filter-chip');
+        chip.setAttribute('aria-pressed', seedFilter === id ? 'true' : 'false');
+        return chip;
+      };
+      chipRow.append(
+        chipFor('all', 'All seeds'),
+        chipFor('season', 'In season now'),
+        chipFor('affordable', 'Affordable')
+      );
+      sec.appendChild(chipRow);
       const grid = el('div', 'card-grid');
       for (const seedId of SEED_IDS) {
         const item = ITEMS[seedId];
         const crop = cropForSeed(seedId);
         if (!item || !crop) continue;
+        if (!matches(item.name, item.desc, crop.seasons.map((s) => SEASON_INFO[s].name).join(' '))) continue;
+        if (seedFilter === 'season' && !state.canPlantCrop(crop.id)) continue;
+        if (seedFilter === 'affordable' && state.data.coins < item.price) continue;
         const card = el('div', 'shop-card');
         card.appendChild(iconImg(ctx.icon(seedId), 40, item.name));
         const info = el('div', 'shop-info');
@@ -71,13 +110,15 @@ export function renderShop(ctx: UIContext, root: HTMLElement): void {
         card.appendChild(actions);
         grid.appendChild(card);
       }
+      if (grid.childElementCount === 0) sec.appendChild(el('p', 'empty-state', 'Nothing matches — clear the search or try another word.'));
       sec.appendChild(grid);
-      content.appendChild(sec);
+      body.appendChild(sec);
     } else if (tab === 1) {
       const sec = section('Supplies', 'Feed, bait and the tools you need at the pond and quarry.');
       const grid = el('div', 'card-grid');
       for (const id of ['feed', 'fertilizer', 'bait', 'fishing_rod', 'pickaxe']) {
         const item = ITEMS[id];
+        if (!matches(item.name, item.desc)) continue;
         const card = el('div', 'shop-card');
         card.appendChild(iconImg(ctx.icon(id), 40, item.name));
         const info = el('div', 'shop-info');
@@ -105,8 +146,9 @@ export function renderShop(ctx: UIContext, root: HTMLElement): void {
         card.appendChild(actions);
         grid.appendChild(card);
       }
+      if (grid.childElementCount === 0) sec.appendChild(el('p', 'empty-state', 'Nothing matches — clear the search or try another word.'));
       sec.appendChild(grid);
-      content.appendChild(sec);
+      body.appendChild(sec);
     } else if (tab === 2) {
       const sec = section(
         'Farm Tools',
@@ -116,6 +158,7 @@ export function renderShop(ctx: UIContext, root: HTMLElement): void {
       for (const tool of TOOLS) {
         const owned = state.hasTool(tool.id);
         const locked = state.level < tool.unlockLevel;
+        if (!matches(tool.name, tool.desc)) continue;
         const card = el('div', 'shop-card column');
         card.appendChild(iconImg(ctx.texture(iconKeyFor(tool.id)), 40, tool.name));
         const info = el('div', 'shop-info');
@@ -150,8 +193,9 @@ export function renderShop(ctx: UIContext, root: HTMLElement): void {
         card.appendChild(actions);
         grid.appendChild(card);
       }
+      if (grid.childElementCount === 0) sec.appendChild(el('p', 'empty-state', 'Nothing matches — clear the search or try another word.'));
       sec.appendChild(grid);
-      content.appendChild(sec);
+      body.appendChild(sec);
     } else {
       const sec = section('Tool Upgrades', 'Permanent improvements to your daily work.');
       const grid = el('div', 'card-grid wide');
@@ -160,6 +204,7 @@ export function renderShop(ctx: UIContext, root: HTMLElement): void {
         const maxed = level >= up.maxLevel;
         const cost = up.baseCost * (level + 1);
         const locked = state.level < up.unlockLevel;
+        if (!matches(up.name, up.desc)) continue;
         const card = el('div', 'shop-card column');
         card.appendChild(iconImg(ctx.texture(upgradeIconKeyFor(up.id)), 40, up.name));
         const info = el('div', 'shop-info');
@@ -191,8 +236,9 @@ export function renderShop(ctx: UIContext, root: HTMLElement): void {
         card.appendChild(actions);
         grid.appendChild(card);
       }
+      if (grid.childElementCount === 0) sec.appendChild(el('p', 'empty-state', 'Nothing matches — clear the search or try another word.'));
       sec.appendChild(grid);
-      content.appendChild(sec);
+      body.appendChild(sec);
     }
 
   };

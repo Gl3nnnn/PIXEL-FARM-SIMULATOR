@@ -1,5 +1,5 @@
 import { audio } from '../../systems/audio';
-import { SaveManager, saveSettings } from '../../systems/save';
+import { SaveManager, exportSaveText, saveSettings } from '../../systems/save';
 import { SEASON_INFO } from '../../data/definitions';
 import type { UIContext } from '../context';
 import { button, confirmDialog, el, pill, section } from '../uiKit';
@@ -212,6 +212,75 @@ export function renderSettings(ctx: UIContext, root: HTMLElement): void {
       );
     }
     content.appendChild(backupSec);
+
+    // ------------------------------------------------------------ keepsakes
+    const keepSec = section(
+      'Keepsakes',
+      'Take the farm with you: a photo of the land right now, or a save file you can keep and reload later.'
+    );
+    const download = (fileName: string, href: string): void => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+    const photoRow = el('div', 'setting-row');
+    photoRow.appendChild(el('span', undefined, 'Save a photo of your farm'));
+    photoRow.appendChild(
+      button('Take photo', {
+        small: true,
+        variant: 'primary',
+        onClick: () => {
+          const canvas = document.querySelector<HTMLCanvasElement>(
+            '#game-container canvas'
+          );
+          if (!canvas) {
+            ctx.toast('No farm picture is on screen right now.', 'error');
+            return;
+          }
+          download('pixel-farm-photo.png', canvas.toDataURL('image/png'));
+          ctx.toast('Farm photo saved to your downloads.', 'success');
+          audio.play('click');
+        }
+      })
+    );
+    keepSec.appendChild(photoRow);
+    const fileRow = el('div', 'setting-row');
+    fileRow.appendChild(el('span', undefined, 'Download a copy of this save file'));
+    fileRow.appendChild(
+      button('Save file', {
+        small: true,
+        variant: 'secondary',
+        onClick: () => {
+          const blob = new Blob([exportSaveText(ctx.state.serialize())], {
+            type: 'application/json'
+          });
+          download('pixel-farm-save.json', URL.createObjectURL(blob));
+          ctx.toast('Save file downloaded. Keep it somewhere safe.', 'success');
+          audio.play('click');
+        }
+      })
+    );
+    keepSec.appendChild(fileRow);
+    content.appendChild(keepSec);
+
+    const helpSec = section('Help', 'How to play, every shortcut, and what each panel does.');
+    const helpRow = el('div', 'setting-row');
+    helpRow.appendChild(el('span', undefined, 'Open the Help & Controls guide'));
+    helpRow.appendChild(
+      button('Help (?)', {
+        small: true,
+        variant: 'primary',
+        onClick: () => {
+          audio.play('click');
+          ctx.openPanel('help');
+        }
+      })
+    );
+    helpSec.appendChild(helpRow);
+    content.appendChild(helpSec);
 
     const danger = section('Session');
     const exitRow = el('div', 'setting-row');

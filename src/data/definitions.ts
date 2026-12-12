@@ -380,6 +380,28 @@ export const FORAGE: ForageDef[] = [
   { id: 'snow_yam', itemId: 'snow_yam', seasons: ['winter'], weight: 3 }
 ];
 
+// ------------------------------------------------------------- mega pack: 10 forage
+const MEGA_FORAGE_SPECS: Array<{ id: string; name: string; seasons: Season[]; weight: number; sell: number; color: number; color2: number; desc: string }> = [
+  { id: 'wild_chive', name: 'Wild Chives', seasons: ['spring', 'fall'], weight: 4, sell: 28, color: 0x6ad89a, color2: 0x3a8a5a, desc: 'Mild onion scent from the field edge.' },
+  { id: 'sorrel', name: 'Sorrel', seasons: ['spring'], weight: 3, sell: 30, color: 0x8ad86a, color2: 0x5a9a3a, desc: 'Lemony leaves for salads and soups.' },
+  { id: 'dandelion', name: 'Dandelion', seasons: ['spring', 'summer'], weight: 5, sell: 18, color: 0xf0d83a, color2: 0x8a9a3a, desc: 'Sunny heads and bitter greens.' },
+  { id: 'wild_mint', name: 'Wild Mint', seasons: ['spring', 'summer'], weight: 4, sell: 34, color: 0x6ad89a, color2: 0x2f8a5a, desc: 'Cool leaves by the water.' },
+  { id: 'wild_thyme', name: 'Wild Thyme', seasons: ['summer'], weight: 3, sell: 38, color: 0x9a8ab8, color2: 0x6a5a8a, desc: 'Tiny aromatic sprigs from dry ground.' },
+  { id: 'wild_sage', name: 'Wild Sage', seasons: ['spring', 'fall'], weight: 3, sell: 36, color: 0xa8b8a8, color2: 0x6a7a6a, desc: 'Soft grey-green cooking leaves.' },
+  { id: 'elderflower', name: 'Elderflower', seasons: ['spring', 'summer'], weight: 3, sell: 44, color: 0xf5f2e8, color2: 0xd8d0b8, desc: 'Fragrant white heads for cordials.' },
+  { id: 'chamomile', name: 'Chamomile', seasons: ['spring', 'summer'], weight: 4, sell: 32, color: 0xf5f0e0, color2: 0xe8c84a, desc: 'Calm tea flowers from the meadow.' },
+  { id: 'plantain', name: 'Plantain Leaf', seasons: ['spring', 'summer', 'fall'], weight: 4, sell: 20, color: 0x8ab84a, color2: 0x5a8a2a, desc: 'A roadside leaf with a long memory.' },
+  { id: 'verbena', name: 'Verbena', seasons: ['summer', 'fall'], weight: 2, sell: 46, color: 0x9a7ad8, color2: 0x6a4a9a, desc: 'Purple spikes with a citrus scent.' }
+];
+
+for (const spec of MEGA_FORAGE_SPECS) {
+  ITEMS[spec.id] = {
+    id: spec.id, name: spec.name, type: 'crop', price: spec.sell, sell: spec.sell, stack: 99,
+    desc: spec.desc, color: spec.color, color2: spec.color2
+  };
+  FORAGE.push({ id: spec.id, itemId: spec.id, seasons: spec.seasons, weight: spec.weight });
+}
+
 // ---------------------------------------------------------------------- look
 
 /** Colours and styles the farmer can pick at the start. The first entry is the default. */
@@ -585,6 +607,20 @@ export const LETTERS: MailDef[] = [
     coins: 120, atLevel: 1, atDay: 7
   }
 ];
+
+// ------------------------------------------------------------- mega pack: 2 letters
+LETTERS.push(
+  {
+    id: 'letter_mega_pack', from: 'Village Council', subject: 'The Mega Pack has arrived',
+    body: 'Twenty new fruits, fifteen new animals, ten new fish and a workshop full of new recipes have landed in the valley. Open the Store, the Animals pen and the fishing pond to meet them all. Press ? any time for the full list.',
+    coins: 150, atLevel: 3, atDay: 8, itemId: 'feed', itemQty: 10
+  },
+  {
+    id: 'letter_mega_master', from: 'Mira', subject: 'A challenge for a master farmer',
+    body: 'The council is tracking the whole Mega Pack in your collection album - every new fruit and fish. Collect them all for the grand prize, and the new endgame achievements will keep you busy long after that.',
+    coins: 300, atLevel: 5, atDay: 12, itemId: 'wheat_seed', itemQty: 10
+  }
+);
 
 // ----------------------------------------------------------- community bundles
 export const BUNDLE_SETS: BundleDef[] = [
@@ -827,6 +863,54 @@ for (const spec of EXTRA_CROP_SPECS) {
   };
 }
 
+// ------------------------------------------------------------- mega pack: 20 crops
+/** Twenty more crops from the 100-feature Mega Pack. Seeds and harvests register themselves. */
+const MEGA_CROP_SPECS: Array<{
+  id: string; name: string; seedPrice: number; sell: number; seasons: Season[];
+  days: number; regrow: number; min: number; max: number; art: PlantArchetype;
+  palette: number[]; desc: string;
+}> = [
+  { id: 'dragonfruit', name: 'Dragon Fruit', seedPrice: 160, sell: 240, seasons: ['summer'], days: 9, regrow: 2, min: 1, max: 2, art: 'vine', palette: [0x3f7d3a, 0x5b9b3a, 0xe83a7a, 0xb81f5f], desc: 'A flamboyant fruit on a climbing cactus vine.' },
+  { id: 'kiwi', name: 'Kiwi', seedPrice: 120, sell: 175, seasons: ['spring', 'fall'], days: 8, regrow: 3, min: 2, max: 3, art: 'vine', palette: [0x4f8c38, 0x76b34a, 0x8a6a3a, 0x5a7a34], desc: 'Fuzzy brown fruit hiding bright green flesh.' },
+  { id: 'date_fruit', name: 'Date', seedPrice: 98, sell: 142, seasons: ['summer', 'fall'], days: 8, regrow: 3, min: 2, max: 4, art: 'tree', palette: [0x6fae4f, 0x88b86a, 0xd89a4a, 0xa86a26], desc: 'Sweet amber fruit hanging in bunches.' },
+  { id: 'olive', name: 'Olive', seedPrice: 105, sell: 150, seasons: ['summer'], days: 8, regrow: 4, min: 2, max: 4, art: 'tree', palette: [0x5b8c5a, 0x7aa87a, 0x4a5a2a, 0x2f3f1f], desc: 'Silvery leaves and fruit for oil and jars.' },
+  { id: 'pomegranate', name: 'Pomegranate', seedPrice: 140, sell: 205, seasons: ['fall'], days: 9, regrow: 3, min: 1, max: 2, art: 'bush', palette: [0x4f8c38, 0x6fae4f, 0xc02a2a, 0x8a1a1a], desc: 'Leathery red fruit packed with ruby seeds.' },
+  { id: 'pawpaw', name: 'Pawpaw', seedPrice: 118, sell: 172, seasons: ['spring', 'summer'], days: 8, regrow: 3, min: 1, max: 2, art: 'tree', palette: [0x4f8c38, 0x76b34a, 0x8ab85a, 0xc8b84a], desc: 'A tropical custard fruit under big leaves.' },
+  { id: 'lychee', name: 'Lychee', seedPrice: 145, sell: 215, seasons: ['summer'], days: 9, regrow: 2, min: 2, max: 3, art: 'tree', palette: [0x4f8c38, 0x76b34a, 0xe86a5a, 0xc04538], desc: 'Pink rough shells, frosty sweet inside.' },
+  { id: 'mangosteen', name: 'Mangosteen', seedPrice: 170, sell: 255, seasons: ['summer'], days: 10, regrow: 2, min: 1, max: 2, art: 'tree', palette: [0x3a6a3a, 0x55965a, 0x5a2a5a, 0x3a1a3a], desc: 'Deep purple rind over snow-white segments.' },
+  { id: 'quince', name: 'Quince', seedPrice: 95, sell: 140, seasons: ['fall'], days: 7, regrow: 3, min: 1, max: 2, art: 'tree', palette: [0x6f9b3a, 0x88b447, 0xe8c84a, 0xb89b2a], desc: 'Golden fruit for jelly and slow cooking.' },
+  { id: 'medlar', name: 'Medlar', seedPrice: 90, sell: 132, seasons: ['fall', 'winter'], days: 8, regrow: 3, min: 2, max: 3, art: 'tree', palette: [0x5b8c38, 0x76b34a, 0xb87a4a, 0x8a5a2a], desc: 'An old-fashioned fruit, eaten when soft.' },
+  { id: 'elderberry', name: 'Elderberry', seedPrice: 66, sell: 96, seasons: ['summer', 'fall'], days: 6, regrow: 2, min: 3, max: 4, art: 'bush', palette: [0x3f7d3a, 0x5b9b3a, 0x3a2a4a, 0x241830], desc: 'Dark berries for syrups and pies.' },
+  { id: 'redcurrant', name: 'Redcurrant', seedPrice: 72, sell: 106, seasons: ['spring', 'summer'], days: 6, regrow: 2, min: 3, max: 4, art: 'bush', palette: [0x4f8c38, 0x6fae4f, 0xd83a3a, 0xa81f2f], desc: 'Strings of translucent red berries.' },
+  { id: 'boysenberry', name: 'Boysenberry', seedPrice: 84, sell: 124, seasons: ['summer'], days: 7, regrow: 2, min: 3, max: 4, art: 'bush', palette: [0x3f7d3a, 0x5b9b3a, 0x7a2a4a, 0x4f1a30], desc: 'A big, dark cross between blackberry and raspberry.' },
+  { id: 'mulberry', name: 'Mulberry', seedPrice: 78, sell: 114, seasons: ['spring', 'summer'], days: 7, regrow: 3, min: 2, max: 4, art: 'tree', palette: [0x4f8c38, 0x76b34a, 0x4a2a3a, 0x2a1524], desc: 'Blackberry-like fruit from a spreading tree.' },
+  { id: 'loquat', name: 'Loquat', seedPrice: 100, sell: 148, seasons: ['spring'], days: 7, regrow: 3, min: 2, max: 3, art: 'tree', palette: [0x5b8c38, 0x76b34a, 0xf0a83a, 0xc07a1f], desc: 'Apricot-coloured fruit with a gentle tang.' },
+  { id: 'sapote', name: 'Sapote', seedPrice: 122, sell: 178, seasons: ['fall'], days: 8, regrow: 3, min: 1, max: 2, art: 'tree', palette: [0x4f8c38, 0x76b34a, 0xc87a4a, 0x8a5a34], desc: 'Copper-skinned fruit with caramel flesh.' },
+  { id: 'chestnut', name: 'Chestnut', seedPrice: 98, sell: 144, seasons: ['fall'], days: 9, regrow: 4, min: 2, max: 3, art: 'tree', palette: [0x4f8c38, 0x6fae4f, 0x8a5a34, 0x5a3a1f], desc: 'Sweet nuts in spiky green husks.' },
+  { id: 'walnut', name: 'Walnut', seedPrice: 102, sell: 150, seasons: ['fall'], days: 9, regrow: 4, min: 2, max: 3, art: 'tree', palette: [0x5b8c38, 0x76b34a, 0xa8763a, 0x7a5224], desc: 'Wrinkled nuts inside green husks.' },
+  { id: 'pecan', name: 'Pecan', seedPrice: 108, sell: 158, seasons: ['fall'], days: 9, regrow: 4, min: 2, max: 3, art: 'tree', palette: [0x4f8c38, 0x6fae4f, 0xb87a4a, 0x8a5a2a], desc: 'Smooth nuts made for pies.' },
+  { id: 'almond', name: 'Almond', seedPrice: 112, sell: 164, seasons: ['spring', 'fall'], days: 8, regrow: 4, min: 2, max: 3, art: 'tree', palette: [0x6fae4f, 0x88b86a, 0xc8a876, 0x9a7a4a], desc: 'Blossom first, then crisp kernels.' }
+];
+
+for (const spec of MEGA_CROP_SPECS) {
+  const seedId = `${spec.id}_seed`;
+  ITEMS[seedId] = {
+    id: seedId, name: `${spec.name} Seeds`, type: 'seed', price: spec.seedPrice,
+    sell: Math.max(1, Math.round(spec.seedPrice / 3)), stack: 99,
+    desc: `${seasonLabel(spec.seasons)} crop. Ready in ${spec.days} days.${spec.regrow > 0 ? ' Regrows after harvest.' : ''}`,
+    cropId: spec.id, color: spec.palette[2]
+  };
+  ITEMS[spec.id] = {
+    id: spec.id, name: spec.name, type: 'crop', price: spec.sell, sell: spec.sell, stack: 99,
+    desc: spec.desc, cropId: spec.id, color: spec.palette[2], color2: spec.palette[3]
+  };
+  CROPS[spec.id] = {
+    id: spec.id, name: spec.name, seedId, harvestId: spec.id, seasons: spec.seasons,
+    growthDays: spec.days, regrowDays: spec.regrow, yieldMin: spec.min, yieldMax: spec.max,
+    art: spec.art, palette: spec.palette, desc: spec.desc
+  };
+}
+
 export const ANIMALS: Record<string, AnimalDef> = {
   chicken: { id: 'chicken', name: 'Chicken', housing: 'coop', price: 180, productId: 'egg', maturityDays: 3, desc: 'Lays an egg almost every day.', colors: [0xf5f0e2, 0xd8cfb8, 0xd84c3f] },
   duck: { id: 'duck', name: 'Duck', housing: 'coop', price: 260, productId: 'duck_egg', maturityDays: 3, desc: 'Produces rich duck eggs.', colors: [0xf0f0e0, 0xd8d8b8, 0xe8a23a] },
@@ -949,6 +1033,42 @@ for (const spec of EXTRA_ANIMAL_SPECS) {
     desc: spec.desc,
     colors: spec.colors,
     art: spec.art
+  };
+}
+
+// ------------------------------------------------------------- mega pack: 15 animals
+const MEGA_ANIMAL_SPECS: Array<{
+  id: string; name: string; housing: HousingId; price: number; productId: string;
+  productName: string; productSell: number; maturityDays: number; art: PlantArchetype;
+  colors: number[]; desc: string;
+}> = [
+  { id: 'dove', name: 'Ring Dove', housing: 'aviary', price: 280, productId: 'dove_egg', productName: 'Dove Egg', productSell: 40, maturityDays: 3, art: 'bush', colors: [0xf0ece2, 0xd8cfc0, 0xe8a23a], desc: 'Gentle cooing birds that nest in the rafters.' },
+  { id: 'canary', name: 'Canary', housing: 'aviary', price: 460, productId: 'canary_feather', productName: 'Canary Feather', productSell: 74, maturityDays: 4, art: 'bush', colors: [0xf0d83a, 0xe0b81f, 0xfff2a8], desc: 'A bright songbird with soft feathers.' },
+  { id: 'grouse', name: 'Grouse', housing: 'pasture', price: 720, productId: 'grouse_egg', productName: 'Grouse Egg', productSell: 118, maturityDays: 5, art: 'tall', colors: [0x8a7a5a, 0x6a5a3a, 0xd8c8a8], desc: 'A plump game bird with mottled eggs.' },
+  { id: 'guinea_pig', name: 'Guinea Pig', housing: 'hutch', price: 240, productId: 'guinea_fur', productName: 'Guinea Pig Fur', productSell: 46, maturityDays: 2, art: 'bush', colors: [0xe8d8c8, 0xc8a878, 0x8a6a44], desc: 'A squeaky little hutch-mate.' },
+  { id: 'hamster', name: 'Hamster', housing: 'hutch', price: 200, productId: 'hamster_down', productName: 'Hamster Down', productSell: 38, maturityDays: 2, art: 'bush', colors: [0xd8a86a, 0xb87a3a, 0xf8ecd8], desc: 'Runs all night, naps all day.' },
+  { id: 'capybara', name: 'Capybara', housing: 'pond', price: 1080, productId: 'capybara_hair', productName: 'Capybara Hair', productSell: 132, maturityDays: 5, art: 'bush', colors: [0xa8764a, 0x8a5f38, 0x6a4526], desc: 'The calmest giant of the pond bank.' },
+  { id: 'porcupine', name: 'Porcupine', housing: 'kennel', price: 860, productId: 'porcupine_quill', productName: 'Porcupine Quill', productSell: 142, maturityDays: 5, art: 'bush', colors: [0x4a3a2a, 0x2a1f16, 0xd8c8a8], desc: 'Slow, spiny and best admired from afar.' },
+  { id: 'skunk', name: 'Skunk', housing: 'hutch', price: 640, productId: 'skunk_musk', productName: 'Skunk Musk', productSell: 126, maturityDays: 4, art: 'bush', colors: [0x2a2a2a, 0x1a1a1a, 0xf5f2e8], desc: 'Bold stripes. Handle with care.' },
+  { id: 'raccoon', name: 'Raccoon', housing: 'kennel', price: 980, productId: 'raccoon_fur', productName: 'Raccoon Fur', productSell: 162, maturityDays: 5, art: 'bush', colors: [0x9a9a9a, 0x6a6a6a, 0x2a2a2a], desc: 'Clever paws that open every latch.' },
+  { id: 'opossum', name: 'Opossum', housing: 'pasture', price: 430, productId: 'opossum_wool', productName: 'Opossum Wool', productSell: 72, maturityDays: 3, art: 'bush', colors: [0xd8d0c0, 0xb8b0a0, 0xe8b8c8], desc: 'Plays dead, wakes up thriving.' },
+  { id: 'armadillo', name: 'Armadillo', housing: 'pasture', price: 1150, productId: 'armadillo_shell', productName: 'Armadillo Shell', productSell: 196, maturityDays: 6, art: 'bush', colors: [0xa89a8a, 0x8a7a6a, 0x6a5a4a], desc: 'Armoured, shy and surprisingly quick.' },
+  { id: 'platypus', name: 'Platypus', housing: 'pond', price: 2400, productId: 'platypus_egg', productName: 'Platypus Egg', productSell: 310, maturityDays: 8, art: 'bush', colors: [0x6a5a4a, 0x4a3a2a, 0xd8b878], desc: 'A duck-billed marvel that lays eggs.' },
+  { id: 'axolotl', name: 'Axolotl', housing: 'pond', price: 900, productId: 'axolotl_jelly', productName: 'Axolotl Jelly', productSell: 158, maturityDays: 4, art: 'bush', colors: [0xf0a8c0, 0xe88ab0, 0xd84a7a], desc: 'A smiling pink pond dweller.' },
+  { id: 'seahorse', name: 'Seahorse', housing: 'pond', price: 1350, productId: 'seahorse_fin', productName: 'Seahorse Fin', productSell: 224, maturityDays: 6, art: 'tall', colors: [0xf0c84a, 0xd8a02a, 0xb87a1f], desc: 'Drifts upright through the shallows.' },
+  { id: 'octopus', name: 'Octopus', housing: 'pond', price: 2100, productId: 'octopus_ink', productName: 'Octopus Ink', productSell: 288, maturityDays: 7, art: 'bush', colors: [0xc86a7a, 0xa84a5a, 0x7a2a3a], desc: 'Eight arms and a cloud of ink.' }
+];
+
+for (const spec of MEGA_ANIMAL_SPECS) {
+  ITEMS[spec.productId] = {
+    id: spec.productId, name: spec.productName, type: 'product', price: spec.productSell,
+    sell: spec.productSell, stack: 99, desc: `Produced by your ${spec.name.toLowerCase()}.`,
+    color: spec.colors[0], color2: spec.colors[1]
+  };
+  ANIMALS[spec.id] = {
+    id: spec.id, name: spec.name, housing: spec.housing, price: spec.price,
+    productId: spec.productId, maturityDays: spec.maturityDays, desc: spec.desc,
+    colors: spec.colors, art: spec.art
   };
 }
 
@@ -1076,6 +1196,24 @@ for (const spec of EXTRA_BUILDING_SPECS) {
   };
 }
 
+// ------------------------------------------------------------- mega pack: 10 buildings
+const MEGA_BUILDING_SPECS: Array<Omit<BuildingDef, 'art'> & { storage?: number }> = [
+  { id: 'grain_silo', name: 'Grain Silo', w: 2, h: 3, cost: 2100, unlockLevel: 5, kind: 'storage', storage: 30, colors: [0xb8c0c8, 0x8a949c, 0xd8a03a], desc: 'A tall silo worth 30 backpack slots.' },
+  { id: 'deep_pump', name: 'Deep Pump', w: 2, h: 2, cost: 2400, unlockLevel: 7, kind: 'sprinkler', radius: 4, colors: [0x5a7a8a, 0x3a5a6a, 0x8ed8f0], desc: 'Pumps water across a huge patch every morning.' },
+  { id: 'mushroom_hut', name: 'Mushroom Hut', w: 3, h: 2, cost: 1700, unlockLevel: 5, kind: 'greenhouse', colors: [0x8a6a4a, 0x6a4a2a, 0xd8b878], desc: 'A damp hut where any crop grows in season, plus fine mushrooms.' },
+  { id: 'flower_meadow', name: 'Flower Meadow', w: 4, h: 2, cost: 420, unlockLevel: 2, kind: 'decor', colors: [0x6fae4f, 0x4f8c38, 0xe87a9a], desc: 'A wildflower meadow for the bees.' },
+  { id: 'stone_wall', name: 'Stone Wall', w: 1, h: 1, cost: 42, unlockLevel: 2, kind: 'decor', colors: [0xa8a8a8, 0x808080, 0x9a9a9a], desc: 'A sturdy dry-stone wall.' },
+  { id: 'lamp_row', name: 'Lamp Row', w: 3, h: 1, cost: 300, unlockLevel: 2, kind: 'decor', colors: [0x4a4a4a, 0xffe08a, 0xd8b878], desc: 'A row of lamps lighting the evening yard.' },
+  { id: 'rain_barrel', name: 'Rain Barrel', w: 1, h: 1, cost: 160, unlockLevel: 1, kind: 'well', radius: 2, colors: [0x8a5a34, 0x6a4426, 0x5aa8d8], desc: 'Catches rain and waters nearby crops each morning.' },
+  { id: 'goat_walk', name: 'Goat Walk', w: 4, h: 3, cost: 1500, unlockLevel: 4, kind: 'housing', houses: 'pasture', capacity: 6, colors: [0xb8986a, 0x8a6a44, 0x6fae4f], desc: 'Raised walks and grazing room for six pasture animals.' },
+  { id: 'duck_marsh', name: 'Duck Marsh', w: 4, h: 3, cost: 1800, unlockLevel: 5, kind: 'housing', houses: 'pond', capacity: 8, colors: [0x4a8a6a, 0x3a6a4a, 0x8ed8a8], desc: 'A reedy marsh home for eight water animals.' },
+  { id: 'tree_house', name: 'Tree House', w: 3, h: 3, cost: 1900, unlockLevel: 4, kind: 'decor', colors: [0x8a5a34, 0x6b4426, 0x4f8c38], desc: 'A lookout nestled in the big tree.' }
+];
+
+for (const spec of MEGA_BUILDING_SPECS) {
+  BUILDINGS[spec.id] = { ...spec, slots: spec.storage };
+}
+
 // ------------------------------------------------------------- expanded tools
 /** Tools that sharpen your farming. Only the best owned tool for each job counts. */
 export const TOOLS: ToolDef[] = [
@@ -1134,6 +1272,18 @@ export const TOOLS: ToolDef[] = [
   { id: 'anglers_pack', name: "Angler's Pack", effect: 'bag', bonus: 20, price: 2900, unlockLevel: 6, desc: 'Twenty extra slots for long trips.', colors: [0x4a6a8a, 0x2a4a6a] }
 ];
 
+// ------------------------------------------------------------- mega pack: 8 tools
+TOOLS.push(
+  { id: 'obsidian_hoe', name: 'Obsidian Hoe', effect: 'till', bonus: 3, price: 6800, unlockLevel: 8, desc: 'Volcanic glass that slices a whole patch.', colors: [0x2a2a3a, 0x4a4a6a] },
+  { id: 'crystal_can', name: 'Crystal Watering Can', effect: 'water', bonus: 3, price: 6200, unlockLevel: 8, desc: 'Pure water, spread wide and even.', colors: [0x9ad8f0, 0x5a8ac8] },
+  { id: 'moon_boots', name: 'Moon Boots', effect: 'speed', bonus: 0.7, price: 7900, unlockLevel: 9, desc: 'Light as moonlight. Walk 70% faster.', colors: [0xe8e8f0, 0xb8b8c8] },
+  { id: 'titan_bag', name: 'Titan Bag', effect: 'bag', bonus: 36, price: 9800, unlockLevel: 9, desc: 'Thirty-six extra slots. A bag of holding, almost.', colors: [0x5a4a6a, 0x3a2a4a] },
+  { id: 'phoenix_charm', name: 'Phoenix Charm', effect: 'luck', bonus: 0.15, price: 9200, unlockLevel: 10, desc: 'Rises again with every harvest.', colors: [0xf08a3a, 0xc85a1f] },
+  { id: 'dragon_rod', name: 'Dragon Rod', effect: 'rod', bonus: 0.18, price: 8800, unlockLevel: 9, desc: 'Forged from a dragon scale. Lures the big ones.', colors: [0xc83a3a, 0x8a1f1f] },
+  { id: 'aerial_seeder', name: 'Aerial Seeder', effect: 'plant', bonus: 3, price: 7600, unlockLevel: 8, desc: 'Scatters seed over a whole patch from the hip.', colors: [0xd8c84a, 0xa8982a] },
+  { id: 'obsidian_hammer', name: 'Obsidian Hammer', effect: 'mine', bonus: 5, price: 11000, unlockLevel: 10, desc: 'The quarry simply gives up.', colors: [0x2a2a3a, 0x6a6a8a] }
+);
+
 export const RECIPES: RecipeDef[] = [
   { id: 'flour', name: 'Flour', inputs: [{ itemId: 'wheat', qty: 2 }], output: { itemId: 'flour', qty: 1 }, coins: 0, unlockLevel: 1, desc: 'Mill wheat into flour.' },
   { id: 'bread', name: 'Bread', inputs: [{ itemId: 'flour', qty: 2 }], output: { itemId: 'bread', qty: 1 }, coins: 10, unlockLevel: 2, desc: 'Bake a warm loaf.' },
@@ -1147,6 +1297,46 @@ export const RECIPES: RecipeDef[] = [
   { id: 'fish_stew', name: 'Fish Stew', inputs: [{ itemId: 'trout', qty: 1 }, { itemId: 'carrots', qty: 2 }, { itemId: 'potatoes', qty: 1 }], output: { itemId: 'fish_stew', qty: 1 }, coins: 25, unlockLevel: 5, desc: 'A hearty stew for cold evenings.' },
   { id: 'salmon_dinner', name: 'Salmon Dinner', inputs: [{ itemId: 'salmon', qty: 1 }, { itemId: 'rice', qty: 2 }, { itemId: 'carrots', qty: 1 }], output: { itemId: 'salmon_dinner', qty: 1 }, coins: 30, unlockLevel: 6, desc: 'A celebratory plate built around a fresh salmon.' }
 ];
+
+// ------------------------------------------------------------- mega pack: 20 recipes
+const MEGA_RECIPE_SPECS: Array<{
+  id: string; name: string; inputs: Array<{ itemId: string; qty: number }>;
+  outputId: string; outputName: string; sell: number; coins: number; unlockLevel: number;
+  color: number; color2: number; desc: string;
+}> = [
+  { id: 'r_dragon_salad', name: 'Dragon Fruit Salad', inputs: [{ itemId: 'dragonfruit', qty: 2 }, { itemId: 'strawberries', qty: 2 }], outputId: 'dragon_salad', outputName: 'Dragon Fruit Salad', sell: 520, coins: 40, unlockLevel: 6, color: 0xe83a7a, color2: 0x8ad84a, desc: 'A jewel-bright fruit salad.' },
+  { id: 'r_kiwi_smoothie', name: 'Kiwi Smoothie', inputs: [{ itemId: 'kiwi', qty: 3 }, { itemId: 'goat_milk', qty: 1 }], outputId: 'kiwi_smoothie', outputName: 'Kiwi Smoothie', sell: 380, coins: 25, unlockLevel: 5, color: 0x8ad84a, color2: 0x5a9a2a, desc: 'Green, tart and creamy.' },
+  { id: 'r_fig_tart', name: 'Fig Tart', inputs: [{ itemId: 'fig', qty: 3 }, { itemId: 'flour', qty: 2 }], outputId: 'fig_tart', outputName: 'Fig Tart', sell: 460, coins: 30, unlockLevel: 5, color: 0x7a4a9a, color2: 0xd8b878, desc: 'Jammy figs in a crisp shell.' },
+  { id: 'r_olive_oil', name: 'Olive Oil', inputs: [{ itemId: 'olive', qty: 4 }], outputId: 'olive_oil', outputName: 'Olive Oil', sell: 340, coins: 20, unlockLevel: 4, color: 0x8a9a3a, color2: 0x5a6a24, desc: 'Pressed from your own grove.' },
+  { id: 'r_pom_salad', name: 'Pomegranate Salad', inputs: [{ itemId: 'pomegranate', qty: 2 }, { itemId: 'cheese', qty: 1 }], outputId: 'pom_salad', outputName: 'Pomegranate Salad', sell: 430, coins: 30, unlockLevel: 6, color: 0xc02a2a, color2: 0xf0e8d8, desc: 'Ruby seeds over creamy cheese.' },
+  { id: 'r_guacamole', name: 'Guacamole Bowl', inputs: [{ itemId: 'avocado', qty: 3 }, { itemId: 'tomatoes', qty: 2 }], outputId: 'guacamole', outputName: 'Guacamole Bowl', sell: 470, coins: 25, unlockLevel: 5, color: 0x5a9a3a, color2: 0x2f6a24, desc: 'Chunky, fresh and garlicky.' },
+  { id: 'r_lychee_sorbet', name: 'Lychee Sorbet', inputs: [{ itemId: 'lychee', qty: 4 }], outputId: 'lychee_sorbet', outputName: 'Lychee Sorbet', sell: 560, coins: 35, unlockLevel: 7, color: 0xf5f2e8, color2: 0xe8a8a8, desc: 'Frosty and floral.' },
+  { id: 'r_mangosteen_cup', name: 'Mangosteen Cup', inputs: [{ itemId: 'mangosteen', qty: 2 }, { itemId: 'rice', qty: 1 }], outputId: 'mangosteen_cup', outputName: 'Mangosteen Cup', sell: 540, coins: 35, unlockLevel: 7, color: 0x5a2a5a, color2: 0xf5f2e8, desc: 'Snow segments in a purple cup.' },
+  { id: 'r_quince_jelly', name: 'Quince Jelly', inputs: [{ itemId: 'quince', qty: 3 }], outputId: 'quince_jelly', outputName: 'Quince Jelly', sell: 360, coins: 20, unlockLevel: 5, color: 0xe8a83a, color2: 0xb87a1f, desc: 'Glowing amber jelly.' },
+  { id: 'r_medlar_tart', name: 'Medlar Tart', inputs: [{ itemId: 'medlar', qty: 3 }, { itemId: 'flour', qty: 1 }], outputId: 'medlar_tart', outputName: 'Medlar Tart', sell: 390, coins: 25, unlockLevel: 5, color: 0xb87a4a, color2: 0xd8b878, desc: 'Caramel-sweet autumn tart.' },
+  { id: 'r_elder_syrup', name: 'Elderberry Syrup', inputs: [{ itemId: 'elderberry', qty: 4 }], outputId: 'elderberry_syrup', outputName: 'Elderberry Syrup', sell: 320, coins: 20, unlockLevel: 4, color: 0x3a2a4a, color2: 0x6a4a8a, desc: 'Dark, sweet and medicinal.' },
+  { id: 'r_currant_jam', name: 'Currant Jam', inputs: [{ itemId: 'redcurrant', qty: 3 }], outputId: 'currant_jam', outputName: 'Currant Jam', sell: 330, coins: 20, unlockLevel: 4, color: 0xd83a3a, color2: 0x9a1f2f, desc: 'Bright and sharp on toast.' },
+  { id: 'r_boysen_pie', name: 'Boysenberry Pie', inputs: [{ itemId: 'boysenberry', qty: 3 }, { itemId: 'flour', qty: 2 }], outputId: 'boysen_pie', outputName: 'Boysenberry Pie', sell: 500, coins: 35, unlockLevel: 6, color: 0x7a2a4a, color2: 0xd8b878, desc: 'Deep purple filling, flaky crust.' },
+  { id: 'r_mulberry_jam', name: 'Mulberry Jam', inputs: [{ itemId: 'mulberry', qty: 3 }], outputId: 'mulberry_jam', outputName: 'Mulberry Jam', sell: 340, coins: 20, unlockLevel: 5, color: 0x4a2a3a, color2: 0x7a3a5a, desc: 'Dark jam with a winey tang.' },
+  { id: 'r_loquat_tea', name: 'Loquat Tea', inputs: [{ itemId: 'loquat', qty: 2 }, { itemId: 'wild_mint', qty: 1 }], outputId: 'loquat_tea', outputName: 'Loquat Tea', sell: 290, coins: 15, unlockLevel: 4, color: 0xf0c84a, color2: 0x6ad89a, desc: 'A soothing golden brew.' },
+  { id: 'r_persimmon_pudding', name: 'Persimmon Pudding', inputs: [{ itemId: 'persimmon', qty: 3 }, { itemId: 'milk', qty: 1 }], outputId: 'persimmon_pudding', outputName: 'Persimmon Pudding', sell: 420, coins: 25, unlockLevel: 6, color: 0xe87a2a, color2: 0xc86a3a, desc: 'Silky and spiced.' },
+  { id: 'r_chestnut_paste', name: 'Chestnut Paste', inputs: [{ itemId: 'chestnut', qty: 3 }], outputId: 'chestnut_paste', outputName: 'Chestnut Paste', sell: 410, coins: 25, unlockLevel: 6, color: 0x8a5a34, color2: 0x6a4426, desc: 'Sweet spread for winter toast.' },
+  { id: 'r_walnut_bread', name: 'Walnut Bread', inputs: [{ itemId: 'walnut', qty: 2 }, { itemId: 'flour', qty: 2 }], outputId: 'walnut_bread', outputName: 'Walnut Bread', sell: 440, coins: 25, unlockLevel: 6, color: 0xd8b878, color2: 0x8a6a34, desc: 'Hearty loaf with a crunch.' },
+  { id: 'r_pecan_pie', name: 'Pecan Pie', inputs: [{ itemId: 'pecan', qty: 3 }, { itemId: 'flour', qty: 2 }, { itemId: 'egg', qty: 1 }], outputId: 'pecan_pie', outputName: 'Pecan Pie', sell: 580, coins: 40, unlockLevel: 7, color: 0xb87a4a, color2: 0x7a4a24, desc: 'Gooey, nutty and rich.' },
+  { id: 'r_almond_drink', name: 'Almond Drink', inputs: [{ itemId: 'almond', qty: 3 }, { itemId: 'milk', qty: 1 }], outputId: 'almond_drink', outputName: 'Almond Drink', sell: 370, coins: 20, unlockLevel: 5, color: 0xf0e8d8, color2: 0xc8a876, desc: 'Creamy and gently sweet.' }
+];
+
+for (const spec of MEGA_RECIPE_SPECS) {
+  ITEMS[spec.outputId] = {
+    id: spec.outputId, name: spec.outputName, type: 'crafted', price: spec.sell,
+    sell: spec.sell, stack: 99, desc: spec.desc, color: spec.color, color2: spec.color2
+  };
+  RECIPES.push({
+    id: spec.id, name: spec.name, inputs: spec.inputs,
+    output: { itemId: spec.outputId, qty: 1 }, coins: spec.coins,
+    unlockLevel: spec.unlockLevel, desc: spec.desc
+  });
+}
 
 export const UPGRADES: UpgradeDef[] = [
   { id: 'hoe', name: 'Reinforced Hoe', desc: 'Tills a wider area each level.', baseCost: 180, maxLevel: 2, unlockLevel: 1 },
@@ -1182,6 +1372,14 @@ export const ACHIEVEMENTS: QuestDef[] = [
   { id: 'a_level10', title: 'Seasoned Farmer', desc: 'Reach farmer level 10.', metric: 'level', target: 10, coins: 1500, xp: 0, tier: 'achievement' },
   { id: 'a_summit', title: 'To the Very Bottom', desc: 'Reach the deepest floor of the old mine.', metric: 'deepestFloor', target: MINE_MAX_FLOOR, coins: 2000, xp: 150, tier: 'achievement' }
 ];
+
+// ------------------------------------------------------------- mega pack: 4 achievements
+ACHIEVEMENTS.push(
+  { id: 'mega_harvests', title: 'Harvest Machine', desc: 'Harvest 500 crops in total.', metric: 'harvests', target: 500, coins: 2500, xp: 200, tier: 'achievement' },
+  { id: 'mega_rich', title: 'Valley Tycoon', desc: 'Earn 50,000 coins in total.', metric: 'coinsEarned', target: 50000, coins: 5000, xp: 250, tier: 'achievement' },
+  { id: 'mega_seller', title: 'Market Emperor', desc: 'Sell 500 goods at the market.', metric: 'cropsSold', target: 500, coins: 3000, xp: 200, tier: 'achievement' },
+  { id: 'mega_crafter', title: 'Grand Artisan', desc: 'Craft 100 goods at the workshop.', metric: 'crafts', target: 100, coins: 2800, xp: 200, tier: 'achievement' }
+);
 
 export const DAILY_TEMPLATES: Array<Omit<QuestDef, 'tier'>> = [
   { id: 'd_harvest', title: 'Fresh Picks', desc: 'Harvest 5 crops today.', metric: 'harvests', target: 5, coins: 120, xp: 15 },
@@ -1255,6 +1453,35 @@ export const FISH: Record<string, FishDef> = {
   golden_carp: { id: 'golden_carp', name: 'Golden Carp', itemId: 'golden_carp', seasons: ['spring', 'summer', 'fall', 'winter'], weathers: ['sunny'], minHour: 6, maxHour: 18, rarity: 0.015, minSell: 600, desc: 'A legendary golden catch. Very rare.' }
 };
 
+// ------------------------------------------------------------- mega pack: 10 fish
+const MEGA_FISH_SPECS: Array<{
+  id: string; name: string; seasons: Season[]; weathers: Weather[];
+  minHour: number; maxHour: number; rarity: number; sell: number; desc: string; colors: [number, number];
+}> = [
+  { id: 'perch', name: 'Perch', seasons: ['spring', 'fall'], weathers: ['sunny', 'cloudy', 'rain'], minHour: 6, maxHour: 18, rarity: 0.2, sell: 45, desc: 'A striped little hunter.', colors: [0x7a9a8a, 0x4a6a5a] },
+  { id: 'bluegill', name: 'Bluegill', seasons: ['spring', 'summer'], weathers: ['sunny', 'wind', 'fog'], minHour: 6, maxHour: 16, rarity: 0.22, sell: 38, desc: 'A sun-loving bream.', colors: [0x5a8ab8, 0xe8a83a] },
+  { id: 'pike', name: 'Pike', seasons: ['fall', 'winter'], weathers: ['cloudy', 'rain', 'snow'], minHour: 5, maxHour: 14, rarity: 0.07, sell: 180, desc: 'Long teeth and a longer wait.', colors: [0x5a7a4a, 0x3a5a2a] },
+  { id: 'walleye', name: 'Walleye', seasons: ['spring', 'summer'], weathers: ['cloudy', 'rain', 'storm'], minHour: 17, maxHour: 23, rarity: 0.09, sell: 140, desc: 'Hunts at dusk with glassy eyes.', colors: [0xb8a86a, 0x8a7a44] },
+  { id: 'sturgeon', name: 'Sturgeon', seasons: ['summer', 'fall'], weathers: ['rain', 'storm', 'fog'], minHour: 4, maxHour: 12, rarity: 0.03, sell: 420, desc: 'An ancient armoured giant.', colors: [0x8a8a9a, 0x5a5a6a] },
+  { id: 'loach', name: 'Loach', seasons: ['fall'], weathers: ['rain', 'storm', 'fog'], minHour: 19, maxHour: 24, rarity: 0.06, sell: 200, desc: 'A whiskered loach that storms predict.', colors: [0x8a7a5a, 0x5a4a34] },
+  { id: 'mirror_carp', name: 'Mirror Carp', seasons: ['spring', 'summer'], weathers: ['sunny', 'cloudy'], minHour: 6, maxHour: 15, rarity: 0.08, sell: 165, desc: 'Scales like polished mirrors.', colors: [0xc8c8d8, 0x9a9ab8] },
+  { id: 'golden_tench', name: 'Golden Tench', seasons: ['summer'], weathers: ['sunny', 'wind'], minHour: 7, maxHour: 17, rarity: 0.04, sell: 310, desc: 'A fish dipped in gold.', colors: [0xf0c84a, 0xc89a2a] },
+  { id: 'rainbow_trout', name: 'Rainbow Trout', seasons: ['winter', 'spring'], weathers: ['snow', 'cloudy', 'rain'], minHour: 6, maxHour: 13, rarity: 0.05, sell: 240, desc: 'A cold-water fish blushing pink.', colors: [0xd8a8b8, 0x6a9a8a] },
+  { id: 'sunfish', name: 'Sunfish', seasons: ['summer', 'fall'], weathers: ['sunny'], minHour: 9, maxHour: 17, rarity: 0.12, sell: 68, desc: 'Bright as its name at noon.', colors: [0xf0a83a, 0xe87a2a] }
+];
+
+for (const spec of MEGA_FISH_SPECS) {
+  ITEMS[spec.id] = {
+    id: spec.id, name: spec.name, type: 'fish', price: spec.sell, sell: spec.sell,
+    stack: 99, desc: spec.desc, color: spec.colors[0], color2: spec.colors[1]
+  };
+  FISH[spec.id] = {
+    id: spec.id, name: spec.name, itemId: spec.id, seasons: spec.seasons,
+    weathers: spec.weathers, minHour: spec.minHour, maxHour: spec.maxHour,
+    rarity: spec.rarity, minSell: spec.sell, desc: spec.desc
+  };
+}
+
 export const AUTOMATION: AutomationDef[] = [
   { id: 'auto_feed', name: 'Auto-Feed', desc: 'Feeds every unfed animal each morning using feed from your inventory.', cost: 600, unlockLevel: 6 },
   { id: 'auto_collect', name: 'Auto-Collect', desc: 'Collects ready animal products each morning.', cost: 900, unlockLevel: 6 },
@@ -1309,6 +1536,21 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     milestones: collectionMilestones('minerals', 5)
   }
 ];
+
+// ------------------------------------------------------------- mega pack: collection set
+COLLECTION_SETS.push({
+  id: 'mega_pack',
+  name: 'Mega Pack Album',
+  desc: 'Every new Mega Pack fruit and fish.',
+  itemIds: [
+    'dragonfruit', 'kiwi', 'date_fruit', 'olive', 'pomegranate', 'pawpaw', 'lychee', 'mangosteen',
+    'quince', 'medlar', 'elderberry', 'redcurrant', 'boysenberry', 'mulberry', 'loquat',
+    'sapote', 'chestnut', 'walnut', 'pecan', 'almond',
+    'perch', 'bluegill', 'pike', 'walleye', 'sturgeon', 'loach', 'mirror_carp', 'golden_tench',
+    'rainbow_trout', 'sunfish'
+  ],
+  milestones: collectionMilestones('mega_pack', 30)
+});
 
 export const FESTIVAL_CONTESTS: Record<Season, FestivalContestDef> = {
   spring: {

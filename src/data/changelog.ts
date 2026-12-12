@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.4.0';
+export const GAME_VERSION = '3.6.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,32 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.6.0',
+    date: '2026-11-19',
+    title: 'Modern polish: play offline, take a farm photo',
+    changes: [
+      'The game now installs like a phone app and keeps working with no signal after your first visit. Your farm still saves on this device either way.',
+      'Settings gained a Keepsakes shelf: take a photo of your farm exactly as it looks right now, or download a copy of your save file from inside the game.',
+      'Keyboard players get a clear gold focus ring, and the game now calms its animations down for anyone whose system asks for reduced motion.',
+      'Buttons are easier to tap on phones, scrollbars are slimmer, and zooming is no longer locked off - pinch or Ctrl+plus works the way your browser expects.'
+    ]
+  },
+  {
+    version: '3.5.0',
+    date: '2026-11-18',
+    title: 'The Mega Pack: 100 new features',
+    changes: [
+      '20 new crops to plant and harvest: dragon fruit, kiwi, date, olive, pomegranate, pawpaw, lychee, mangosteen, quince, medlar, elderberry, redcurrant, boysenberry, mulberry, loquat, sapote, chestnut, walnut, pecan and almond. Seeds are in the Store (H).',
+      '15 new animals: ring dove, canary, grouse, guinea pig, hamster, capybara, porcupine, skunk, raccoon, opossum, armadillo, platypus, axolotl, seahorse and octopus - each with its own product to sell.',
+      '10 new buildings in the Build menu (B): Grain Silo, Deep Pump, Mushroom Hut, Flower Meadow, Stone Wall, Lamp Row, Rain Barrel, Goat Walk, Duck Marsh and Tree House.',
+      '20 new workshop recipes, from Dragon Fruit Salad and Guacamole to Pecan Pie and Olive Oil.',
+      '10 new fish in the pond: perch, bluegill, pike, walleye, sturgeon, loach, mirror carp, golden tench, rainbow trout and sunfish - each with its own seasons, weather and hours.',
+      '10 new wild forage plants to pick on open ground: wild chives, sorrel, dandelion, wild mint, wild thyme, wild sage, elderflower, chamomile, plantain and verbena.',
+      '8 master tools: Obsidian Hoe, Crystal Watering Can, Moon Boots, Titan Bag, Phoenix Charm, Dragon Rod, Aerial Seeder and Obsidian Hammer.',
+      '4 new endgame achievements (Harvest Machine, Valley Tycoon, Market Emperor, Grand Artisan), 2 new council letters, and a Mega Pack collection album tracking every new fruit and fish. Press ? for the full guide.'
+    ]
+  },
   {
     version: '3.4.0',
     date: '2026-11-17',

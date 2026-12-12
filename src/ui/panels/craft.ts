@@ -8,23 +8,52 @@ import {
   emptyState,
   iconImg,
   pill,
+  searchBox,
   section
 } from '../uiKit';
 
 export function renderCraft(ctx: UIContext, root: HTMLElement): void {
   const content = el('div', 'panel-content');
+  const body = el('div');
+  let query = '';
+  let craftableOnly = false;
+  const searchRow = el('div', 'panel-toolbar panel-search-row');
+  searchRow.appendChild(
+    searchBox('Search recipes or ingredients…', (value) => {
+      query = value;
+      render();
+    })
+  );
+  const craftableBtn = button('Craftable only', {
+    small: true,
+    variant: 'secondary',
+    onClick: () => {
+      craftableOnly = !craftableOnly;
+      audio.play('click');
+      syncCraftableBtn();
+      render();
+    }
+  });
+  const syncCraftableBtn = (): void => {
+    craftableBtn.classList.toggle('primary', craftableOnly);
+    craftableBtn.classList.toggle('secondary', !craftableOnly);
+    craftableBtn.setAttribute('aria-pressed', craftableOnly ? 'true' : 'false');
+  };
+  searchRow.appendChild(craftableBtn);
+  content.append(searchRow, body);
   const render = () => {
-    content.innerHTML = '';
+    body.innerHTML = '';
+    const q = query.trim().toLowerCase();
     const state = ctx.state;
     const toolbar = el('div', 'panel-toolbar');
     toolbar.appendChild(el('p', 'hint', 'Each recipe grants crafting XP and raises the value of your goods.'));
     toolbar.appendChild(el('div', 'inline-coins', `${formatNumber(state.data.coins)} coins`));
-    content.appendChild(toolbar);
+    body.appendChild(toolbar);
 
     if (!state.hasWorkshop()) {
       const warn = el('div', 'notice warn');
       warn.textContent = 'You need a Workshop to craft goods. Build one from the Build menu.';
-      content.appendChild(warn);
+      body.appendChild(warn);
     }
 
     const sec = section('Recipes', 'Each craft grants crafting XP and increases your profits.');
@@ -32,6 +61,18 @@ export function renderCraft(ctx: UIContext, root: HTMLElement): void {
     for (const recipe of RECIPES) {
       const out = ITEMS[recipe.output.itemId];
       const locked = state.level < recipe.unlockLevel;
+      const haystack = [recipe.name, recipe.desc, out?.name, ...recipe.inputs.map((i) => ITEMS[i.itemId]?.name ?? '')]
+        .join(' ')
+        .toLowerCase();
+      if (q && !haystack.includes(q)) continue;
+      if (
+        craftableOnly &&
+        (locked ||
+          !state.hasWorkshop() ||
+          recipe.inputs.some((i) => state.countItem(i.itemId) < i.qty) ||
+          state.data.coins < recipe.coins)
+      )
+        continue;
       const card = el('div', 'craft-card');
       card.appendChild(iconImg(ctx.icon(recipe.output.itemId), 44, out?.name ?? recipe.id));
       const info = el('div', 'shop-info grow');
@@ -100,12 +141,19 @@ export function renderCraft(ctx: UIContext, root: HTMLElement): void {
       grid.appendChild(card);
     }
     sec.appendChild(grid);
-    if (RECIPES.length === 0) sec.appendChild(emptyState('No recipes available.'));
-    content.appendChild(sec);
+    if (grid.childElementCount === 0)
+      sec.appendChild(
+        emptyState(
+          q || craftableOnly
+            ? 'No recipes match — clear the search or turn off “Craftable only”.'
+            : 'No recipes available.'
+        )
+      );
+    body.appendChild(sec);
 
     const footer = el('div', 'panel-footer');
     footer.appendChild(button('Close', { onClick: () => ctx.closePanel() }));
-    content.appendChild(footer);
+    body.appendChild(footer);
   };
 
   root.appendChild(content);

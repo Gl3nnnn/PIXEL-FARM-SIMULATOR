@@ -42,6 +42,8 @@ Once GitHub Pages is enabled, the game is available at:
 - NPC daily schedule labels and heart events with one-time coin rewards
 - Seasonal festival minigame with a luck-based prize crate
 - Three local save slots backed by IndexedDB, with autosave, v1-v11 migration, and JSON backup/restore
+- **Help & Controls** (`?`): a searchable in-game guide with the daily loop, every shortcut and what each panel does — also in the HUD, the More menu, the pause menu and Settings
+- Search boxes in the Store (with In-season/Affordable seed filters), Market (with price sorting), Workshop (with a Craftable-only filter) and Build panels, so big lists stay fast to browse
 - Desktop keyboard/mouse controls plus touch joystick and USE button
 - Procedural pixel art and synthesized audio with zero external asset downloads
 

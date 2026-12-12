@@ -6273,3 +6273,88 @@ select {
   width: 100%;
 }
 
+/* Search rows that stay put while a panel list re-renders below them */
+.panel-search-row {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-search {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+
+.panel-sort {
+  flex: 0 0 auto;
+}
+
+/* Help & Controls panel */
+.help-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.help-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(90, 70, 40, 0.15);
+}
+
+.help-row:last-child {
+  border-bottom: none;
+}
+
+.help-row-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.help-key {
+  margin-left: 2px;
+}
+
+/* ---------------------------------------------------------- modern layer
+   2027-standard touches layered over the classic look: visible keyboard
+   focus, calm motion for players who ask for it, friendlier touch targets
+   on phones, and slimmer scrollbars where the browser allows them. */
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--green-3);
+  color: var(--wood-dark);
+}
+
+@supports (scrollbar-width: thin) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #a78d5f transparent;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .btn {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+    scroll-behavior: auto !important;
+  }
+}
+

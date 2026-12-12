@@ -1,0 +1,19 @@
+{
+  "name": "Pixel Farm Simulator",
+  "short_name": "Pixel Farm",
+  "description": "Grow crops, raise animals, and build your farming empire.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14210f",
+  "theme_color": "#2f5d3a",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

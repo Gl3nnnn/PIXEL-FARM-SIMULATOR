@@ -73,3 +73,13 @@ window.addEventListener(
   },
   { once: true }
 );
+
+// Offline shell (built versions only): after the first visit the game loads
+// from this device, so a farm can be played with no signal at all.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      /* offline support is a bonus, never a blocker */
+    });
+  });
+}

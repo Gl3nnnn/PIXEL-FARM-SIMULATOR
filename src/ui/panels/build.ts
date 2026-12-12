@@ -3,17 +3,28 @@ import { buildingTexture } from '../../game/textures';
 import { audio } from '../../systems/audio';
 import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
-import { button, el, pill, previewImg, section } from '../uiKit';
+import { button, el, pill, previewImg, searchBox, section } from '../uiKit';
 
 export function renderBuild(ctx: UIContext, root: HTMLElement): void {
   const content = el('div', 'panel-content');
+  const body = el('div');
+  let query = '';
+  const searchRow = el('div', 'panel-toolbar panel-search-row');
+  searchRow.appendChild(
+    searchBox('Search buildings…', (value) => {
+      query = value;
+      render();
+    })
+  );
+  content.append(searchRow, body);
   const render = () => {
-    content.innerHTML = '';
+    body.innerHTML = '';
+    const q = query.trim().toLowerCase();
     const state = ctx.state;
     const toolbar = el('div', 'panel-toolbar');
     toolbar.appendChild(el('p', 'hint', 'Choose a building, then place it directly on the farm.'));
     toolbar.appendChild(el('div', 'inline-coins', `${formatNumber(state.data.coins)} coins`));
-    content.appendChild(toolbar);
+    body.appendChild(toolbar);
 
     const owned = (id: string) => state.data.buildings.filter((b) => b.id === id).length;
 
@@ -21,6 +32,7 @@ export function renderBuild(ctx: UIContext, root: HTMLElement): void {
     const grid = el('div', 'card-grid wide');
     for (const def of Object.values(BUILDINGS)) {
       if (def.id === 'farmhouse') continue;
+      if (q && !`${def.name} ${def.desc} ${def.kind}`.toLowerCase().includes(q)) continue;
       const locked = state.level < def.unlockLevel;
       const count = owned(def.id);
       const card = el('div', 'build-card');
@@ -55,8 +67,10 @@ export function renderBuild(ctx: UIContext, root: HTMLElement): void {
       card.appendChild(actions);
       grid.appendChild(card);
     }
+    if (grid.childElementCount === 0)
+      buildingsSec.appendChild(el('p', 'empty-state', 'No buildings match your search.'));
     buildingsSec.appendChild(grid);
-    content.appendChild(buildingsSec);
+    body.appendChild(buildingsSec);
 
     const manageSec = section('Manage Buildings', 'Move or remove what you have already built. Removing refunds half the cost.');
     const placed = state.data.buildings.filter((b) => b.id !== 'farmhouse');
@@ -100,7 +114,7 @@ export function renderBuild(ctx: UIContext, root: HTMLElement): void {
       }
       manageSec.appendChild(list);
     }
-    content.appendChild(manageSec);
+    body.appendChild(manageSec);
 
     const landSec = section('Land & Home', 'Unlock new fields to grow your empire.');
     const next = state.nextPlot();
@@ -166,7 +180,7 @@ export function renderBuild(ctx: UIContext, root: HTMLElement): void {
         `Fields owned: ${unlocked.map((p) => p.name).join(', ')}`
       )
     );
-    content.appendChild(landSec);
+    body.appendChild(landSec);
 
     const helperSec = section(
       'Farm Helpers',
@@ -231,9 +245,9 @@ export function renderBuild(ctx: UIContext, root: HTMLElement): void {
       helperGrid.appendChild(card);
     }
     helperSec.appendChild(helperGrid);
-    content.appendChild(helperSec);
+    body.appendChild(helperSec);
 
-    content.appendChild(
+    body.appendChild(
       el(
         'p',
         'hint center',
@@ -242,7 +256,7 @@ export function renderBuild(ctx: UIContext, root: HTMLElement): void {
     );
     const footer = el('div', 'panel-footer');
     footer.appendChild(button('Close', { onClick: () => ctx.closePanel() }));
-    content.appendChild(footer);
+    body.appendChild(footer);
   };
 
   root.appendChild(content);

@@ -36,6 +36,16 @@ export function button(label: string, options: ButtonOptions = {}): HTMLButtonEl
   return btn;
 }
 
+/** A search box that lives in a toolbar. It stays mounted while the list below it re-renders, so typing never loses focus. */
+export function searchBox(placeholder: string, onInput: (value: string) => void): HTMLInputElement {
+  const input = el('input', 'panel-search');
+  input.type = 'search';
+  input.placeholder = placeholder;
+  input.setAttribute('aria-label', placeholder);
+  input.addEventListener('input', () => onInput(input.value));
+  return input;
+}
+
 export function iconImg(src: string, size = 40, alt = ''): HTMLImageElement {
   const img = el('img', 'item-icon');
   img.src = src;

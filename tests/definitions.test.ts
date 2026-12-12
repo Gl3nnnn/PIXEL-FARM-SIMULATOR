@@ -23,9 +23,9 @@ import type { QuestDef } from '../src/types';
 const quests: QuestDef[] = [...MAIN_QUESTS, ...ACHIEVEMENTS, ...DAILY_TEMPLATES.map((q) => ({ ...q, tier: 'daily' as const }))];
 
 describe('content definitions', () => {
-  it('ships ninety-four crops and ninety-four matching seeds', () => {
-    expect(Object.keys(CROPS)).toHaveLength(94);
-    expect(SEED_IDS).toHaveLength(94);
+  it('ships one hundred fourteen crops and one hundred fourteen matching seeds', () => {
+    expect(Object.keys(CROPS)).toHaveLength(114);
+    expect(SEED_IDS).toHaveLength(114);
     for (const seedId of SEED_IDS) {
       const item = ITEMS[seedId];
       expect(item.type).toBe('seed');
@@ -33,9 +33,9 @@ describe('content definitions', () => {
     }
   });
 
-  it('ships seventy-five animals, fifty-three farm tools and all required buildings', () => {
-    expect(Object.keys(ANIMALS)).toHaveLength(75);
-    expect(TOOLS).toHaveLength(53);
+  it('ships ninety animals, sixty-one farm tools and all required buildings', () => {
+    expect(Object.keys(ANIMALS)).toHaveLength(90);
+    expect(TOOLS).toHaveLength(61);
     expect(Object.keys(ANIMALS)).toEqual(
       expect.arrayContaining(['chicken', 'duck', 'cow', 'sheep', 'pig'])
     );
