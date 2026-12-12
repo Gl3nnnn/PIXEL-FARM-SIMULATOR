@@ -211,26 +211,46 @@ function drawMineRock(ctx: Ctx, kind: 'stone' | 'copper' | 'iron' | 'gold' | 'ge
 }
 
 function drawWater(ctx: Ctx, frame: number): void {
-  // Depth gradient: bright shallows at the top, calm deep water below.
+  // Layered pond water (no hard stripes): a soft depth wash, a pale
+  // shallow sheen along the top, then three short broken wavelets that
+  // slide sideways and fade as the frame advances, so the surface
+  // drifts instead of flashing.
   const grad = ctx.createLinearGradient(0, 0, 0, 16);
-  grad.addColorStop(0, '#63a8d8');
-  grad.addColorStop(0.5, '#4e93c4');
-  grad.addColorStop(1, '#3d7fb2');
+  grad.addColorStop(0, '#6fb3dd');
+  grad.addColorStop(0.45, '#5198c8');
+  grad.addColorStop(1, '#3d7fb0');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
-  for (let y = 0; y < 16; y += 4) {
-    px(ctx, 0, y, 16, 1, '#4485b4');
+  // Pale shallows near the surface light, deep water below.
+  px(ctx, 0, 0, 16, 2, 'rgba(196, 235, 252, 0.35)');
+  px(ctx, 0, 2, 16, 1, 'rgba(140, 200, 232, 0.28)');
+  px(ctx, 0, 13, 16, 3, 'rgba(30, 86, 128, 0.30)');
+  px(ctx, 0, 15, 16, 1, 'rgba(20, 66, 102, 0.35)');
+  // Broken wavelets: short dashes that travel with the frame.
+  const bands: Array<[number, number, number]> = [
+    [4, 4, 4],
+    [3, 8, 3],
+    [5, 12, 5]
+  ];
+  bands.forEach(([len, y, speed], i) => {
+    const baseX = (i * 6 + frame * speed) % 16;
+    const fade = frame === 1 ? 0.6 : 0.85;
+    ctx.globalAlpha = fade;
+    px(ctx, baseX, y, len, 1, '#cdeffb');
+    ctx.globalAlpha = fade * 0.55;
+    px(ctx, (baseX + 9) % 16, y + 2 > 15 ? y - 3 : y + 2, Math.max(2, len - 2), 1, '#8fc6e8');
+    ctx.globalAlpha = 1;
+  });
+  // A few tiny sun glints that twinkle only on some frames.
+  if (frame !== 1) {
+    const gx = (frame * 5 + 3) % 16;
+    px(ctx, gx, 6, 1, 1, 'rgba(255,255,255,0.95)');
+    px(ctx, gx, 7, 1, 1, 'rgba(255,255,255,0.5)');
   }
-  // Sun sparkle that dances with the frame.
-  const offset = frame * 4;
-  for (let i = 0; i < 3; i++) {
-    const x = (i * 6 + offset) % 16;
-    px(ctx, x, 3 + i * 5, 4, 1, '#bfe6f8');
-    px(ctx, x + 1, 3 + i * 5, 1, 1, '#ffffff');
-    px(ctx, (x + 9) % 16, 5 + i * 5, 2, 1, '#7fb8de');
+  if (frame === 2) {
+    px(ctx, 10, 2, 1, 1, 'rgba(255,255,255,0.8)');
+    px(ctx, 4, 14, 1, 1, 'rgba(255,255,255,0.55)');
   }
-  px(ctx, 2, 1, 3, 1, 'rgba(255,255,255,0.5)');
-  px(ctx, 11, 14, 3, 1, 'rgba(255,255,255,0.35)');
 }
 
 function drawSoil(ctx: Ctx, state: 'dry' | 'wet' | 'fert'): void {
@@ -2017,17 +2037,26 @@ function drawItemIcon(ctx: Ctx, itemId: string): void {
     px(ctx, 6, 7, 2, 2, '#5b9b3a');
     px(ctx, 9, 9, 1, 1, '#5b9b3a');
   } else if (itemId === 'fishing_rod') {
-    px(ctx, 3, 2, 2, 12, '#8a5a34');
-    px(ctx, 4, 2, 2, 10, '#a87a4a');
-    ctx.strokeStyle = '#e8e8e8';
+    // Tapered rod with a bending tip, line guides, a little reel and the
+    // line running down to a red-and-white bobber.
+    px(ctx, 4, 6, 2, 8, '#7a4a26');
+    px(ctx, 5, 4, 1, 10, '#a87a4a');
+    px(ctx, 6, 3, 1, 4, '#c09a62');
+    px(ctx, 7, 2, 1, 2, '#8a5a34');
+    px(ctx, 4, 12, 2, 2, '#5a3a1e');
+    px(ctx, 5, 7, 1, 1, '#d8d8d8');
+    px(ctx, 6, 5, 1, 1, '#d8d8d8');
+    px(ctx, 4, 10, 3, 3, '#5a6a7a');
+    px(ctx, 5, 11, 1, 1, '#c8d0d8');
+    ctx.strokeStyle = 'rgba(240, 248, 255, 0.9)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(11, 2);
-    ctx.quadraticCurveTo(15, 7, 12, 14);
+    ctx.moveTo(7, 2);
+    ctx.quadraticCurveTo(12, 5, 12, 11);
     ctx.stroke();
-    px(ctx, 11, 11, 2, 2, '#c8d0d8');
-    px(ctx, 12, 14, 2, 2, '#e8b840');
-    px(ctx, 5, 7, 3, 3, '#5a6a7a');
+    px(ctx, 11, 10, 2, 2, '#d84a3a');
+    px(ctx, 11, 11, 2, 1, '#f4f0e4');
+    px(ctx, 12, 12, 1, 1, '#d84a3a');
   } else if (itemId === 'pickaxe') {
     px(ctx, 7, 4, 2, 11, '#8a5a34');
     px(ctx, 8, 4, 1, 11, '#a87a4a');
@@ -2047,16 +2076,24 @@ function drawItemIcon(ctx: Ctx, itemId: string): void {
     px(ctx, 9, 7, 2, 4, '#d87a7a');
     px(ctx, 4, 12, 8, 1, '#6a4a2a');
   } else if (item.type === 'fish') {
-    ctx.fillStyle = c2;
-    px(ctx, 2, 6, 3, 5, c2);
-    px(ctx, 1, 7, 2, 3, c2);
+    // A proper little fish: forked tail, folded fin, gill line, belly
+    // light and a scale glint, in the fish's own two colours.
+    px(ctx, 1, 6, 3, 5, c2);
+    px(ctx, 1, 6, 1, 2, shadeHex(c2, 18));
+    px(ctx, 1, 9, 1, 2, shadeHex(c2, 18));
+    px(ctx, 2, 8, 1, 1, c2);
     ctx.fillStyle = c1;
     ctx.beginPath();
-    ctx.ellipse(8, 9, 5, 3.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(8, 8, 5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
-    px(ctx, 6, 8, 2, 1, '#ffffff');
-    px(ctx, 6, 8, 1, 1, '#2a1a0a');
-    px(ctx, 10, 7, 3, 1, c2);
+    px(ctx, 4, 10, 8, 1, shadeHex(c1, 26));
+    px(ctx, 7, 5, 4, 1, shadeHex(c1, 20));
+    px(ctx, 8, 6, 2, 1, c2);
+    px(ctx, 5, 7, 1, 3, shadeHex(c1, -22));
+    px(ctx, 10, 7, 2, 1, shadeHex(c2, 12));
+    px(ctx, 11, 8, 1, 1, shadeHex(c2, 12));
+    px(ctx, 5, 7, 1, 1, '#201408');
+    px(ctx, 4, 6, 1, 1, 'rgba(255,255,255,0.85)');
   } else if (item.type === 'ore') {
     px(ctx, 2, 8, 12, 6, '#7d838a');
     px(ctx, 4, 5, 7, 4, '#959ba1');
@@ -2327,11 +2364,16 @@ function drawHedgeStrip(ctx: Ctx): void {
 
 function drawLilypad(ctx: Ctx): void {
   px(ctx, 0, 0, 12, 8, 'rgba(0,0,0,0)');
+  // Soft shadow on the water under the pad, then a notched leaf with a
+  // sunlit top edge and a pale flower bud.
+  px(ctx, 1, 5, 10, 2, 'rgba(28, 78, 112, 0.45)');
   px(ctx, 1, 3, 9, 3, '#5b9b3a');
   px(ctx, 0, 4, 11, 2, '#4f8c38');
-  px(ctx, 3, 2, 6, 1, '#6fae4f');
+  px(ctx, 3, 2, 6, 1, '#79bd58');
+  px(ctx, 2, 3, 2, 1, '#8ccc68');
   px(ctx, 4, 6, 3, 1, '#3f7d3a');
-  px(ctx, 7, 4, 2, 1, '#6fae4f');
+  px(ctx, 9, 2, 2, 2, '#f2e6f0');
+  px(ctx, 10, 2, 1, 1, '#f8b8d0');
 }
 
 function drawReed(ctx: Ctx): void {
@@ -2416,11 +2458,13 @@ function drawVignette(ctx: Ctx, w: number, h: number): void {
 
 function drawPuddle(ctx: Ctx): void {
   px(ctx, 0, 0, 24, 10, 'rgba(0,0,0,0)');
-  px(ctx, 4, 3, 16, 4, 'rgba(95, 150, 195, 0.42)');
-  px(ctx, 2, 5, 20, 3, 'rgba(78, 130, 180, 0.38)');
-  px(ctx, 7, 2, 9, 6, 'rgba(110, 170, 215, 0.3)');
-  px(ctx, 8, 3, 3, 1, 'rgba(220, 245, 255, 0.55)');
-  px(ctx, 6, 7, 12, 1, 'rgba(45, 95, 135, 0.32)');
+  px(ctx, 4, 3, 16, 4, 'rgba(95, 150, 195, 0.40)');
+  px(ctx, 2, 5, 20, 3, 'rgba(78, 130, 180, 0.36)');
+  px(ctx, 7, 2, 9, 6, 'rgba(110, 170, 215, 0.28)');
+  // Sky sheen sliding across the top, darker belly below.
+  px(ctx, 5, 3, 14, 1, 'rgba(205, 240, 255, 0.45)');
+  px(ctx, 8, 3, 3, 1, 'rgba(255,255,255,0.65)');
+  px(ctx, 6, 7, 12, 2, 'rgba(45, 95, 135, 0.30)');
 }
 
 function drawSnowPatch(ctx: Ctx): void {
@@ -2433,11 +2477,16 @@ function drawSnowPatch(ctx: Ctx): void {
 
 function drawRipple(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 6, 'rgba(0,0,0,0)');
-  px(ctx, 4, 1, 8, 1, 'rgba(220, 246, 255, 0.82)');
-  px(ctx, 2, 2, 2, 1, 'rgba(180, 224, 245, 0.65)');
-  px(ctx, 12, 2, 2, 1, 'rgba(180, 224, 245, 0.65)');
-  px(ctx, 1, 3, 2, 1, 'rgba(160, 210, 235, 0.42)');
-  px(ctx, 13, 3, 2, 1, 'rgba(160, 210, 235, 0.42)');
+  // Two nested broken rings, pale where the light catches them.
+  px(ctx, 4, 0, 8, 1, 'rgba(225, 250, 255, 0.9)');
+  px(ctx, 7, 1, 2, 1, 'rgba(255,255,255,0.95)');
+  px(ctx, 2, 2, 2, 1, 'rgba(190, 232, 250, 0.7)');
+  px(ctx, 12, 2, 2, 1, 'rgba(190, 232, 250, 0.7)');
+  px(ctx, 1, 3, 2, 1, 'rgba(170, 220, 245, 0.5)');
+  px(ctx, 13, 3, 2, 1, 'rgba(170, 220, 245, 0.5)');
+  px(ctx, 2, 4, 2, 1, 'rgba(160, 210, 235, 0.38)');
+  px(ctx, 12, 4, 2, 1, 'rgba(160, 210, 235, 0.38)');
+  px(ctx, 4, 5, 8, 1, 'rgba(150, 205, 235, 0.32)');
 }
 
 function drawRainSplash(ctx: Ctx): void {

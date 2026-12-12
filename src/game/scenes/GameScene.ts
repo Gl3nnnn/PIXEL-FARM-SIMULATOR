@@ -300,7 +300,7 @@ export class GameScene extends Phaser.Scene {
 
   private startTimers(): void {
     this.waterFrameTimer = this.time.addEvent({
-      delay: 650,
+      delay: 420,
       loop: true,
       callback: () => {
         for (const w of this.waterImages) {
@@ -584,30 +584,40 @@ export class GameScene extends Phaser.Scene {
     roll: number
   ): void {
     const foam = 0xdaf6ff;
-    const water = 0x4d8fae;
+    const wet = 0x3d7ea8;
+    // A soft wet edge hugs the bank, with a short broken foam line that
+    // only partly covers each side — like a gentle shore, not a frame.
     if (!isWaterTile(x, y - 1)) {
-      gfx.fillStyle(water, 0.8);
-      gfx.fillRect(px, py, TILE, 2);
-      gfx.fillStyle(foam, 0.55);
-      gfx.fillRect(px + (roll % 5), py + 1, TILE - 6, 2);
+      gfx.fillStyle(wet, 0.55);
+      gfx.fillRect(px, py, TILE, 3);
+      gfx.fillStyle(foam, 0.38);
+      gfx.fillRect(px + 2 + (roll % 6), py + 1, 9, 1);
+      gfx.fillStyle(foam, 0.2);
+      gfx.fillRect(px + 6, py + 3, 13, 1);
     }
     if (!isWaterTile(x, y + 1)) {
-      gfx.fillStyle(water, 0.8);
-      gfx.fillRect(px, py + TILE - 2, TILE, 2);
-      gfx.fillStyle(foam, 0.45);
-      gfx.fillRect(px + 4, py + TILE - 3, TILE - 8, 2);
+      gfx.fillStyle(wet, 0.55);
+      gfx.fillRect(px, py + TILE - 3, TILE, 3);
+      gfx.fillStyle(foam, 0.34);
+      gfx.fillRect(px + 4, py + TILE - 2, 10, 1);
+      gfx.fillStyle(foam, 0.18);
+      gfx.fillRect(px + 8, py + TILE - 4, 12, 1);
     }
     if (!isWaterTile(x - 1, y)) {
-      gfx.fillStyle(water, 0.8);
-      gfx.fillRect(px, py, 2, TILE);
-      gfx.fillStyle(foam, 0.45);
-      gfx.fillRect(px + 1, py + (roll % 6), 2, TILE - 8);
+      gfx.fillStyle(wet, 0.55);
+      gfx.fillRect(px, py, 3, TILE);
+      gfx.fillStyle(foam, 0.34);
+      gfx.fillRect(px + 1, py + 3 + (roll % 5), 1, 9);
+      gfx.fillStyle(foam, 0.18);
+      gfx.fillRect(px + 3, py + 7, 1, 12);
     }
     if (!isWaterTile(x + 1, y)) {
-      gfx.fillStyle(water, 0.8);
-      gfx.fillRect(px + TILE - 2, py, 2, TILE);
-      gfx.fillStyle(foam, 0.45);
-      gfx.fillRect(px + TILE - 3, py + 5, 2, TILE - 10);
+      gfx.fillStyle(wet, 0.55);
+      gfx.fillRect(px + TILE - 3, py, 3, TILE);
+      gfx.fillStyle(foam, 0.34);
+      gfx.fillRect(px + TILE - 2, py + 5, 1, 9);
+      gfx.fillStyle(foam, 0.18);
+      gfx.fillRect(px + TILE - 4, py + 9, 1, 11);
     }
   }
 
@@ -2718,16 +2728,31 @@ export class GameScene extends Phaser.Scene {
   private spawnWaterRipple(x: number, y: number): void {
     const ripple = this.add
       .image(x, y, 'ripple')
-      .setScale(1.2)
-      .setAlpha(0.72)
+      .setScale(1.1)
+      .setAlpha(0.7)
       .setDepth(6);
     this.tweens.add({
       targets: ripple,
-      scale: 2.4,
+      scale: 2.5,
       alpha: 0,
       duration: 1500,
       ease: 'Sine.out',
       onComplete: () => ripple.destroy()
+    });
+    // A second, smaller ring follows a beat later, like a real wavelet.
+    const inner = this.add
+      .image(x, y, 'ripple')
+      .setScale(0.55)
+      .setAlpha(0.55)
+      .setDepth(6);
+    this.tweens.add({
+      targets: inner,
+      scale: 1.5,
+      alpha: 0,
+      duration: 1100,
+      delay: 280,
+      ease: 'Sine.out',
+      onComplete: () => inner.destroy()
     });
   }
 

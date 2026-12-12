@@ -1,4 +1,4 @@
-import { BUILDINGS, ITEMS, PRONOUNS, SEASON_INFO, WEATHER_INFO, xpProgress } from '../data/definitions';
+import { BUILDINGS, FISH, ITEMS, PRONOUNS, SEASON_INFO, WEATHER_INFO, xpProgress } from '../data/definitions';
 import { audio } from '../systems/audio';
 import { celebrate } from '../systems/celebrate';
 import type { GameState } from '../systems/gameState';
@@ -978,9 +978,31 @@ export class GameUI {
 
     const overlay = el('div', 'fishing-overlay');
     const box = el('div', 'fishing-box');
-    const title = el('h3', undefined, 'Fishing');
-    const status = el('p', 'fishing-status', cast.baitUsed ? 'Bait in the water. Waiting for a bite…' : 'Waiting for a bite…');
+    const title = el('h3', undefined, 'Fishing the pond');
+    const status = el('p', 'fishing-status', cast.baitUsed ? 'Bait cast. Watch the bobber…' : 'Casting… watch the bobber…');
     const arena = el('div', 'fishing-arena');
+    // A little pond scene above the fight bar: sky and sun, glinting
+    // water, the hooked fish silhouette, the bobber on its line, the
+    // rod tip and reeds at the edges. The scene follows the fight.
+    const sceneEl = el('div', 'fishing-scene');
+    const sunEl = el('div', 'fishing-sun');
+    const waterEl = el('div', 'fishing-water');
+    const glints = el('div', 'fishing-glints');
+    const fishEl = el('div', 'fishing-fish');
+    const fishTail = el('span', 'fishing-fish-tail');
+    const fishBody = el('span', 'fishing-fish-body');
+    fishEl.append(fishBody, fishTail);
+    const bobberEl = el('div', 'fishing-bobber');
+    bobberEl.appendChild(el('span', 'fishing-bobber-top'));
+    const lineEl = el('div', 'fishing-line');
+    const rodEl = el('div', 'fishing-rod');
+    const reedsL = el('div', 'fishing-reeds left');
+    const reedsR = el('div', 'fishing-reeds right');
+    const ripplesEl = el('div', 'fishing-ripples');
+    const bubblesEl = el('div', 'fishing-bubbles');
+    const tensionEl = el('div', 'fishing-tension', 'Line slack');
+    waterEl.append(glints, fishEl, bobberEl, lineEl, ripplesEl, bubblesEl);
+    sceneEl.append(sunEl, waterEl, rodEl, reedsL, reedsR);
     const track = el('div', 'fishing-track');
     const zone = el('div', 'fishing-zone');
     const marker = el('div', 'fishing-marker');
@@ -989,9 +1011,14 @@ export class GameUI {
     const meterLabel = el('span', 'fishing-meter-label', 'Catch');
     meter.append(meterFill, meterLabel);
     track.append(marker, zone);
-    arena.append(track, meter);
+    arena.append(sceneEl, tensionEl, track, meter);
     let finished = false;
     const result = el('p', 'hint center');
+    const caughtCard = el('div', 'fishing-caught hidden');
+    const caughtIcon = el('img', 'fishing-caught-icon');
+    caughtIcon.alt = '';
+    const caughtText = el('span', 'fishing-caught-text');
+    caughtCard.append(caughtIcon, caughtText);
     const easyWrap = el('label', 'fishing-easy');
     const easyBox = document.createElement('input');
     easyBox.type = 'checkbox';
@@ -1004,7 +1031,7 @@ export class GameUI {
         if (finished) this.closeFishingGame();
       }
     });
-    box.append(title, status, arena, reel, easyWrap, result);
+    box.append(title, status, arena, caughtCard, reel, easyWrap, result);
     overlay.appendChild(box);
     this.root.appendChild(overlay);
     this.fishingOverlay = overlay;
@@ -1017,22 +1044,47 @@ export class GameUI {
     let fish = 60;
     let fishDir = 1;
     let progress = 34;
+    let dartTimer = 0;
+    let dartBoost = 1;
 
     const paddleWidth = 16;
     const zoneWidth = (): number => (easyBox.checked ? 38 : cast.baitUsed ? 30 : 22);
     const fishSpeed = (): number => (easyBox.checked ? 15 : 23) + Math.min(15, elapsed * 0.55);
 
+    const spawnBubble = (): void => {
+      const b = el('span', 'fishing-bubble');
+      b.style.left = `${Math.max(2, Math.min(98, fish + (Math.random() * 8 - 4)))}%`;
+      b.style.setProperty('--rise', `${14 + Math.random() * 22}px`);
+      bubblesEl.appendChild(b);
+      window.setTimeout(() => b.remove(), 1400);
+    };
+    const spawnRippleAt = (xPct: number): void => {
+      const r = el('span', 'fishing-ripple-ring');
+      r.style.left = `${xPct}%`;
+      ripplesEl.appendChild(r);
+      window.setTimeout(() => r.remove(), 1300);
+    };
+
     const step = (dt: number): void => {
       elapsed += dt;
       const half = zoneWidth() / 2;
-      fish += fishDir * fishSpeed() * dt;
+      // The fish darts in bursts and rests between runs, like a real
+      // hooked fish, instead of sliding at one steady speed.
+      dartTimer -= dt;
+      if (dartTimer <= 0) {
+        dartBoost = Math.random() < 0.55 ? 1.6 + Math.random() * 1.8 : 0.25;
+        dartTimer = 0.35 + Math.random() * 0.9;
+      }
+      fish += fishDir * fishSpeed() * dartBoost * dt;
       if (fish > 100 - half) {
         fish = 100 - half;
         fishDir = -1;
+        dartBoost = 0.4;
       }
       if (fish < half) {
         fish = half;
         fishDir = 1;
+        dartBoost = 0.4;
       }
       if (Math.random() < dt * 0.8) fishDir *= -1;
 
@@ -1051,6 +1103,33 @@ export class GameUI {
       zone.style.width = `${zoneWidth()}%`;
       meterFill.style.width = `${progress}%`;
       meterFill.classList.toggle('low', progress < 32);
+      // The pond scene follows the fight: the fish silhouette sits in
+      // the green zone, flips with its runs and thrashes while it
+      // darts; the bobber rides the line and dunks when slack.
+      fishEl.style.left = `${fish}%`;
+      fishEl.classList.toggle('flip', fishDir < 0);
+      fishEl.classList.toggle('dart', dartBoost > 1.2);
+      fishEl.classList.toggle('near', overlap);
+      const bob = Math.sin(elapsed * 5.2) * (dartBoost > 1.2 ? 3 : 1.4);
+      bobberEl.style.left = `${hook}%`;
+      bobberEl.style.transform = `translate(-50%, ${bob}px)`;
+      bobberEl.classList.toggle('taut', holding);
+      bobberEl.classList.toggle('dunk', !holding);
+      lineEl.style.setProperty('--line-x', `${hook}%`);
+      lineEl.classList.toggle('taut', holding);
+      tensionEl.textContent = holding
+        ? overlap
+          ? 'Line taut — perfect pressure'
+          : 'Reeling in…'
+        : overlap
+          ? 'Fish in the zone — hold to reel'
+          : dartBoost > 1.2
+            ? 'It darted away!'
+            : 'Line slack';
+      tensionEl.classList.toggle('hot', holding && overlap);
+      tensionEl.classList.toggle('warn', !holding && dartBoost > 1.2);
+      if (Math.random() < dt * (dartBoost > 1.2 ? 7 : 2.2)) spawnBubble();
+      if (!overlap && Math.random() < dt * 1.4) spawnRippleAt(hook);
 
       if (progress >= 100) finish(true, '');
       else if (progress <= 0) finish(false, 'The line slipped out of the water.');
@@ -1103,15 +1182,30 @@ export class GameUI {
       window.removeEventListener('keyup', onKeyUp);
     };
 
+    // Little nibbles before the real bite: the bobber dips and the
+    // status teases, so the strike feels earned instead of random.
+    [380, 760].forEach((delay, i) => {
+      window.setTimeout(() => {
+        if (!this.fishingOverlay || finished || biting) return;
+        bobberEl.classList.add('nibble');
+        status.textContent =
+          i === 0 ? 'A nibble… something is circling.' : 'Another nibble — get ready…';
+        window.setTimeout(() => bobberEl.classList.remove('nibble'), 340);
+      }, delay);
+    });
     this.fishingTimer = window.setTimeout(() => {
       if (!this.fishingOverlay || finished) return;
       biting = true;
-      status.textContent = 'Bite! Hold Reel to keep the hook on the fish.';
+      status.textContent = 'Bite! Hold Reel and keep the hook on the fish.';
       reel.disabled = false;
       audio.play('fishbite');
+      bobberEl.classList.add('strike');
+      spawnRippleAt(hook);
+      spawnBubble();
+      window.setTimeout(() => bobberEl.classList.remove('strike'), 520);
       last = 0;
       this.fishingRaf = window.requestAnimationFrame(loop);
-    }, 900 + Math.random() * 900);
+    }, 1400 + Math.random() * 1200);
 
     const finish = (success: boolean, failure: string): void => {
       if (!this.fishingOverlay || finished) return;
@@ -1131,6 +1225,22 @@ export class GameUI {
           status.textContent = `Caught a ${caught.name}!`;
           result.textContent = `${caught.message ?? ''} +10 fishing XP.`;
           audio.play('fishcatch');
+          // The catch card: the fish icon, its name and what it sells
+          // for, with a little splash of celebration.
+          const fishItemId = caught.fishId ? (FISH[caught.fishId]?.itemId ?? caught.fishId) : '';
+          const fishItem = ITEMS[fishItemId];
+          caughtText.textContent = `${caught.name ?? 'Fish'} · sells for ${formatNumber(fishItem?.sell ?? 0)} coins`;
+          try {
+            const url: unknown = this.texture(iconKeyFor(fishItemId));
+            if (typeof url === 'string' && url) caughtIcon.src = url;
+          } catch {
+            // The icon is a bonus; the name still shows.
+          }
+          caughtCard.classList.remove('hidden');
+          caughtCard.classList.add('show');
+          bobberEl.classList.add('landed');
+          spawnRippleAt(hook);
+          celebrate(false);
           void this.requestSave();
         } else {
           status.textContent = 'The line went slack.';
@@ -1141,6 +1251,9 @@ export class GameUI {
         status.textContent = 'It got away.';
         result.textContent = failure;
         audio.play('error');
+        bobberEl.classList.add('escaped');
+        tensionEl.textContent = 'It got away…';
+        tensionEl.classList.remove('hot', 'warn');
       }
       reel.textContent = 'Close';
       reel.disabled = false;

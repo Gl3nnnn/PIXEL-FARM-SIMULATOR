@@ -9,6 +9,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.11.0',
+    date: '2026-11-24',
+    title: 'Realer water, a fishing pond you can watch',
+    changes: [
+      'Pond and lake water was repainted without the hard stripes: pale shallows melt into deep water, short wavelets drift sideways and fade, and tiny sun glints twinkle on the surface. The shore is now a soft wet edge with a broken foam line instead of a bright frame, ripples grow a second inner ring, and puddles and lily pads got the same soft treatment.',
+      'Fishing now happens at a little pond you can see: sky and sun, glinting water, reeds at the edges, a bending rod, and your red-and-white bobber riding the line. Cast and watch — little nibbles dip the bobber before the real bite splashes and rings spread.',
+      'The hooked fish fights like a fish: it darts in bursts, rests, flips and thrashes under the surface, blowing bubbles as it runs. A line-tension read-out tells you at a glance whether the line is slack, taut, or the fish just darted away.',
+      'Landing a catch now shows a catch card with the fish picture, its name and what it sells for, plus a small splash of celebration. Every fish and rod icon was redrawn too — forked tails, gill lines, a proper reel and bobber.'
+    ]
+  },
+  {
     version: '3.10.0',
     date: '2026-11-23',
     title: 'Libraries at work: a wealth chart, celebrations, cleaner type and a proper app install',
