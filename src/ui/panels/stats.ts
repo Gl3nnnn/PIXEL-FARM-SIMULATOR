@@ -4,6 +4,81 @@ import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
 import { el, pill, progressBar, section, statRow } from '../uiKit';
 
+const wealthCharts = new WeakMap<HTMLCanvasElement, { destroy: () => void }>();
+
+/** Draws the wealth diary with Chart.js. Loaded on demand so the chart code
+ *  only downloads and runs when this panel actually opens. */
+async function drawWealthChart(
+  canvas: HTMLCanvasElement,
+  history: number[],
+  insight: HTMLElement
+): Promise<void> {
+  const { Chart, registerables } = await import('chart.js');
+  Chart.register(...registerables);
+  wealthCharts.get(canvas)?.destroy();
+  wealthCharts.delete(canvas);
+  const ctx2d = canvas.getContext('2d');
+  if (!ctx2d) throw new Error('no canvas');
+  const gradient = ctx2d.createLinearGradient(0, 0, 0, 180);
+  gradient.addColorStop(0, 'rgba(93, 148, 68, 0.45)');
+  gradient.addColorStop(1, 'rgba(93, 148, 68, 0.02)');
+  const chart = new Chart(ctx2d, {
+    type: 'line',
+    data: {
+      labels: history.map((_, i) => `Day ${i + 1}`),
+      datasets: [
+        {
+          label: 'Coins at day start',
+          data: history,
+          borderColor: '#3f6b32',
+          backgroundColor: gradient,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: '#e0b254',
+          borderWidth: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (item) => `${formatNumber(Number(item.parsed.y ?? 0))} coins`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { maxTicksLimit: 8, color: '#5c4a2e', font: { size: 10 } },
+          grid: { display: false }
+        },
+        y: {
+          beginAtZero: true,
+          ticks: {
+            maxTicksLimit: 5,
+            color: '#5c4a2e',
+            font: { size: 10 },
+            callback: (v) => formatNumber(Number(v))
+          },
+          grid: { color: 'rgba(169, 138, 85, 0.25)' }
+        }
+      }
+    }
+  });
+  wealthCharts.set(canvas, chart);
+  const delta = history[history.length - 1] - history[0];
+  insight.textContent =
+    delta >= 0
+      ? `Up ${formatNumber(delta)} coins across these ${history.length} days.`
+      : `Down ${formatNumber(-delta)} coins across these ${history.length} days — the diary keeps good days and bad.`;
+}
+
 export function renderStats(ctx: UIContext, root: HTMLElement): void {
   const content = el('div', 'panel-content');
   const state = ctx.state;
@@ -45,6 +120,31 @@ export function renderStats(ctx: UIContext, root: HTMLElement): void {
   farm.appendChild(statRow('Animals', String(d.animals.length)));
   farm.appendChild(statRow('Inventory', `${d.inventory.filter(Boolean).length} / ${state.capacity()}`));
   content.appendChild(farm);
+
+  // Wealth diary: a Chart.js line of starting coins, one point per day slept.
+  const wealth = section('Wealth diary', 'Your coins at the start of each day. Sleeping adds a new point.');
+  const chartBox = el('div', 'wealth-chart');
+  chartBox.style.position = 'relative';
+  chartBox.style.height = '190px';
+  chartBox.style.marginTop = '4px';
+  const chartCanvas = el('canvas') as HTMLCanvasElement;
+  chartCanvas.setAttribute('aria-label', 'Line chart of your starting coins each day');
+  chartBox.appendChild(chartCanvas);
+  wealth.appendChild(chartBox);
+  const wealthInsight = el('p', 'hint', 'Loading chart…');
+  wealth.appendChild(wealthInsight);
+  const wealthHistory = (d.wealthHistory ?? []).slice(-56);
+  if (wealthHistory.length >= 2) {
+    void drawWealthChart(chartCanvas, wealthHistory, wealthInsight).catch(() => {
+      wealthInsight.textContent = 'The chart could not load on this device.';
+    });
+  } else {
+    wealthInsight.textContent =
+      wealthHistory.length === 1
+        ? 'One day recorded so far — sleep to grow the chart.'
+        : 'No days recorded yet — sleep tonight to start your wealth diary.';
+  }
+  content.appendChild(wealth);
 
   const life = section('Lifetime totals');
   life.appendChild(statRow('Crops harvested', formatNumber(d.stats.harvests)));

@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.8.0';
+export const GAME_VERSION = '3.10.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.10.0',
+    date: '2026-11-23',
+    title: 'Libraries at work: a wealth chart, celebrations, cleaner type and a proper app install',
+    changes: [
+      'Stats gained a Wealth diary: a smooth line chart (powered by Chart.js) of your starting coins for the last 56 days, with hover readings and a plain summary of how far you have climbed. Every sleep adds a point.',
+      'Big moments now burst into confetti (canvas-confetti): farmer level-ups get a triple pop and every achievement gets a sprinkle, in farm colours. The reduce-flashing setting and your system motion preference hush them.',
+      'All menu text now renders in Inter, a clean modern typeface bundled with the game (Fontsource), so panels and numbers stay readable offline and on any device.',
+      'Settings → Keepsakes can now install the farm as a real app when your browser offers it, and when a newer game version is waiting there, a Reload to update button swaps it in — no more surprise mid-game reloads, and your save is never touched.'
+    ]
+  },
+  {
+    version: '3.9.0',
+    date: '2026-11-22',
+    title: 'A calmer look: pale glass instead of black boxes',
+    changes: [
+      'The clock, coins, menu buttons and tool dock are now pale frosted glass with dark text, so they blend into the farm instead of sitting on it as heavy dark blocks.',
+      'The bright neon edge on the grass is gone: colours are a little softer and the sunlit glow was turned down, so the farm reads like a calm painting rather than a glowing screen.',
+      'Field name tags are now small cream cards with soft dark text, and the price sits neatly under the name.',
+      'Panels still open over a light dimmed farm, so you never lose sight of where you are.'
+    ]
+  },
   {
     version: '3.8.0',
     date: '2026-11-21',

@@ -155,6 +155,14 @@ function toBool(value: unknown, fallback = false): boolean {
 
 const SEASONS = ['spring', 'summer', 'fall', 'winter'] as const;
 
+function sanitizeWealthHistory(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+    .map((v) => Math.max(0, Math.floor(v)))
+    .slice(-112);
+}
+
 function sanitizeStats(raw: unknown): Stats {
   const stats: Record<string, unknown> = isRecord(raw) ? raw : {};
   return {
@@ -984,6 +992,7 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
       backpack: Math.max(0, Math.floor(toFinite(isRecord(d.upgrades) ? d.upgrades.backpack : 0, 0)))
     },
     stats: sanitizeStats(d.stats),
+    wealthHistory: sanitizeWealthHistory(d.wealthHistory),
     claimedQuests: Array.isArray(d.claimedQuests)
       ? d.claimedQuests.filter((q): q is string => typeof q === 'string')
       : [],

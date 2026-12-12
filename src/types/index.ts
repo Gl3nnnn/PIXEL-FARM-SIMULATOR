@@ -877,6 +877,8 @@ export interface SaveData {
   xp: Record<SkillKey, number>;
   upgrades: Record<string, number>;
   stats: Stats;
+  /** Coins in hand at the start of each day (oldest first, capped). Feeds the Stats chart. */
+  wealthHistory?: number[];
   claimedQuests: string[];
   achievements: string[];
   daily: DailySave | null;

@@ -1,6 +1,6 @@
 {
   "name": "pixel-farm-simulator",
-  "version": "3.6.0",
+  "version": "3.10.0",
   "private": true,
   "type": "module",
   "description": "Pixel Farm Simulator - From Small Farm to Farming Empire",
@@ -21,6 +21,7 @@
   ],
   "license": "MIT",
   "devDependencies": {
+    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20.11.0",
     "jsdom": "^23.2.0",
     "typescript": "^5.4.0",
@@ -28,6 +29,9 @@
     "vitest": "^1.6.0"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "canvas-confetti": "^1.9.4",
+    "chart.js": "^4.6.3",
     "phaser": "^3.90.0"
   }
 }

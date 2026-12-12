@@ -1,5 +1,6 @@
 import { BUILDINGS, ITEMS, PRONOUNS, SEASON_INFO, WEATHER_INFO, xpProgress } from '../data/definitions';
 import { audio } from '../systems/audio';
+import { celebrate } from '../systems/celebrate';
 import type { GameState } from '../systems/gameState';
 import { formatNumber, formatTime } from '../systems/util';
 import type { DaySummary, SaveData } from '../types';
@@ -1537,6 +1538,7 @@ export class GameUI {
         if (p.type === 'farmer') {
           this.toast(`Farmer level ${p.level}! New possibilities unlocked.`, 'reward');
           audio.play('level');
+          celebrate(true);
         } else {
           this.toast(`${p.skill ?? 'Skill'} level ${p.level}!`, 'reward');
           audio.play('level');
@@ -1546,6 +1548,7 @@ export class GameUI {
         const p = payload as { quest: { title: string; coins: number } };
         this.toast(`Achievement: ${p.quest.title} (+${p.quest.coins} coins)`, 'reward');
         audio.play('level');
+        celebrate(false);
       }),
       this.state.emitter.on('selection', () => this.renderHotbar()),
       this.state.emitter.on('tutorial', () => this.updateTutorial()),

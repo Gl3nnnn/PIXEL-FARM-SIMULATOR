@@ -13,3 +13,6 @@ scan_*.py
 
 # HORMACHUELOS: the AI's notes, screenshots and results stay on this PC
 .hormachuelos/
+
+.commandcode/
+.hormachuelos/

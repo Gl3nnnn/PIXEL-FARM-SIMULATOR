@@ -1,9 +1,11 @@
 ﻿import Phaser from 'phaser';
+import '@fontsource-variable/inter/index.css';
 import './styles/main.css';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
 import { GameScene } from './game/scenes/GameScene';
 import { audio } from './systems/audio';
+import { captureInstallPrompt, watchForUpdate } from './systems/pwa';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -75,11 +77,18 @@ window.addEventListener(
 );
 
 // Offline shell (built versions only): after the first visit the game loads
-// from this device, so a farm can be played with no signal at all.
+// from this device, so a farm can be played with no signal at all. New
+// versions wait politely until the player chooses to reload (Settings),
+// instead of taking over mid-game. The install offer is captured here too,
+// because the browser only makes it once, right after the first load.
+captureInstallPrompt();
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
-      /* offline support is a bonus, never a blocker */
-    });
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .then((reg) => watchForUpdate(reg))
+      .catch(() => {
+        /* offline support is a bonus, never a blocker */
+      });
   });
 }

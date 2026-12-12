@@ -921,16 +921,16 @@ export class GameScene extends Phaser.Scene {
       if (!locked) continue;
       const label = this.add
         .text(plot.x * TILE + (plot.w * TILE) / 2, plot.y * TILE + (plot.h * TILE) / 2, `${plot.name}\n${plot.cost} coins`, {
-          fontFamily: '"Courier New", monospace',
-          fontSize: '14px',
-          color: '#ffe9b0',
-          backgroundColor: '#20381f',
-          padding: { x: 6, y: 4 },
+          fontFamily: '"Segoe UI", system-ui, sans-serif',
+          fontSize: '13px',
+          color: '#3d4a2f',
+          backgroundColor: '#fffdf2',
+          padding: { x: 9, y: 6 },
           align: 'center'
         })
         .setOrigin(0.5)
         .setDepth(700)
-        .setAlpha(0.95);
+        .setAlpha(0.9);
       this.plotDecor.push(label);
     }
   }

@@ -4,15 +4,23 @@
    cache-first because their file names already change every release.
    Save data is never touched here - it lives in IndexedDB, which the
    service worker cannot see. */
-const CACHE = 'pixel-farm-v1';
+const CACHE = 'pixel-farm-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
       .then((cache) => cache.addAll(['./', './manifest.webmanifest', './icons/icon.svg']))
-      .then(() => self.skipWaiting())
+      // No skipWaiting here: a fresh version waits until the player taps
+      // "Reload to update" in Settings, so nobody is surprised mid-game.
+      // (On a first visit there is no old worker, so this one activates.)
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

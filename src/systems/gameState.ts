@@ -3444,6 +3444,12 @@ export class GameState {
   } {
     const d = this.data;
     const messages: string[] = [];
+    // Wealth diary: today's starting coins become one point on the Stats chart.
+    if (!d.wealthHistory) d.wealthHistory = [];
+    d.wealthHistory.push(Math.max(0, Math.floor(d.coins)));
+    if (d.wealthHistory.length > 112) {
+      d.wealthHistory.splice(0, d.wealthHistory.length - 112);
+    }
     let grown = 0;
     let wilted = 0;
     let products = 0;

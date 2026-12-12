@@ -1,5 +1,6 @@
 import { audio } from '../../systems/audio';
 import { SaveManager, exportSaveText, saveSettings } from '../../systems/save';
+import { applyUpdate, canInstall, isUpdateWaiting, onUpdateWaiting, promptInstall } from '../../systems/pwa';
 import { SEASON_INFO } from '../../data/definitions';
 import type { UIContext } from '../context';
 import { button, confirmDialog, el, pill, section } from '../uiKit';
@@ -264,6 +265,41 @@ export function renderSettings(ctx: UIContext, root: HTMLElement): void {
       })
     );
     keepSec.appendChild(fileRow);
+
+    // App install: the browser offers this once after the first visit; the
+    // offer is captured at startup and kept here until the player taps.
+    const installRow = el('div', 'setting-row');
+    installRow.appendChild(el('span', undefined, 'Install the farm as an app on this device'));
+    const installBtn = button('Install', {
+      small: true,
+      variant: 'secondary',
+      onClick: async () => {
+        const outcome = await promptInstall();
+        if (outcome === 'accepted') ctx.toast('Installing the farm app…', 'success');
+        else if (outcome === 'dismissed') ctx.toast('No problem — the game still works right here.', 'info');
+        else ctx.toast('Your browser did not offer an install right now.', 'info');
+        (installBtn as HTMLButtonElement).disabled = !canInstall();
+      }
+    });
+    (installBtn as HTMLButtonElement).disabled = !canInstall();
+    installRow.appendChild(installBtn);
+    keepSec.appendChild(installRow);
+
+    // App update: a fresh version waits politely; this button swaps it in.
+    const updateRow = el('div', 'setting-row');
+    updateRow.appendChild(el('span', undefined, 'A newer version of the game is ready'));
+    const updateBtn = button('Reload to update', {
+      small: true,
+      variant: 'primary',
+      onClick: () => {
+        ctx.toast('Updating the game…', 'success');
+        applyUpdate();
+      }
+    });
+    updateBtn.classList.toggle('hidden', !isUpdateWaiting());
+    onUpdateWaiting(() => updateBtn.classList.remove('hidden'));
+    updateRow.appendChild(updateBtn);
+    keepSec.appendChild(updateRow);
     content.appendChild(keepSec);
 
     const helpSec = section('Help', 'How to play, every shortcut, and what each panel does.');
