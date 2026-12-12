@@ -1,6 +1,6 @@
 {
   "name": "pixel-farm-simulator",
-  "version": "3.10.0",
+  "version": "3.12.0",
   "private": true,
   "type": "module",
   "description": "Pixel Farm Simulator - From Small Farm to Farming Empire",
@@ -29,6 +29,7 @@
     "vitest": "^1.6.0"
   },
   "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.2",
     "canvas-confetti": "^1.9.4",
     "chart.js": "^4.6.3",

@@ -108,6 +108,22 @@ function grassTile(ctx: Ctx, w: number, h: number, base: number, rng: () => numb
     const y = Math.floor(rng() * h);
     px(ctx, x, y, 1, 1, shade(base, 52));
   }
+  // Chunky cartoon tufts: three fat blades leaning together, plus the
+  // odd tiny meadow flower dot (white or yellow) that makes a Hay Day
+  // meadow feel hand-placed instead of scattered noise.
+  for (let i = 0; i < 3; i++) {
+    const x = 1 + Math.floor(rng() * (w - 4));
+    const y = 3 + Math.floor(rng() * (h - 4));
+    px(ctx, x, y, 2, 3, shade(base, -26));
+    px(ctx, x + 2, y + 1, 2, 2, shade(base, 18));
+    px(ctx, x + 1, y - 1, 1, 1, shade(base, 30));
+  }
+  if (rng() > 0.72) {
+    const fx = 2 + Math.floor(rng() * (w - 4));
+    const fy = 2 + Math.floor(rng() * (h - 3));
+    px(ctx, fx, fy, 2, 2, rng() > 0.5 ? '#fff6b8' : '#ffffff');
+    px(ctx, fx, fy, 1, 1, '#ffb83a');
+  }
 }
 
 function drawTree(ctx: Ctx, season: Season): void {
@@ -125,47 +141,78 @@ function drawTree(ctx: Ctx, season: Season): void {
   px(ctx, 10, 19, 1, 10, '#8a6338');
   px(ctx, 13, 19, 1, 10, '#54381e');
   px(ctx, 11, 23, 2, 1, '#54381e');
-  // canopy blocks
-  px(ctx, 8, 4, 8, 16, dark);
-  px(ctx, 6, 6, 12, 12, dark);
-  px(ctx, 4, 8, 16, 8, dark);
-  px(ctx, 7, 5, 8, 6, light);
-  px(ctx, 5, 8, 4, 5, light);
-  px(ctx, 15, 10, 4, 4, shade(dark, -12));
-  px(ctx, 6, 15, 12, 3, shade(dark, -18));
-  px(ctx, 9, 13, 2, 2, shade(light, 18));
-  // Modern rim light: sun-kissed top edge and dappled leaf sparkle.
-  px(ctx, 7, 4, 8, 1, shade(light, 34));
-  px(ctx, 5, 6, 5, 1, shade(light, 26));
-  px(ctx, 6, 8, 1, 6, shade(light, 12));
-  px(ctx, 10, 7, 2, 2, shade(light, 24));
-  px(ctx, 13, 12, 2, 1, shade(light, 16));
-  px(ctx, 8, 16, 3, 1, shade(light, 10));
+  // Puffy cloud canopy (cartoon-casual style): a dark under-puff gives
+  // the thick outline, the main puffs sit on top, then sunlit puffs
+  // toward the top-left and a glossy highlight spot.
+  const puff = (x: number, y: number, r: number, c: string): void => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const darkC = shade(dark, -34);
+  puff(12, 12, 8, darkC);
+  puff(6, 14, 5, darkC);
+  puff(18, 14, 5, darkC);
+  puff(12, 11, 7.5, hex(dark));
+  puff(6, 13, 4.5, hex(dark));
+  puff(18, 13, 4.5, hex(dark));
+  puff(10, 8, 4.5, hex(light));
+  puff(15, 9, 3.5, hex(light));
+  puff(8, 12, 3, shade(light, 14));
+  // Glossy shine spot, like a polished cartoon leaf dome.
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(9, 6.5, 3, 1.8, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Juicy fruit / blossom dots per season.
+  if (season === 'summer') {
+    puff(9, 13, 1.3, '#e8452e');
+    puff(15, 15, 1.3, '#e8452e');
+    puff(13, 10, 1.1, '#ff6a4a');
+  }
   if (season === 'fall') {
-    px(ctx, 8, 9, 2, 2, '#e2a13a');
-    px(ctx, 14, 14, 2, 2, '#c9722a');
-    px(ctx, 12, 7, 1, 1, '#f0c050');
+    puff(9, 12, 1.4, '#f28c28');
+    puff(15, 14, 1.4, '#e8751e');
+    puff(12, 16, 1.2, '#ffb03a');
   }
   if (season === 'spring') {
-    px(ctx, 8, 8, 2, 2, '#f0b8cf');
-    px(ctx, 15, 12, 1, 1, '#fff0f4');
+    puff(9, 12, 1.3, '#f7a8c4');
+    puff(15, 14, 1.3, '#f7a8c4');
+    puff(13, 9, 1.1, '#ffd3e2');
   }
   if (season === 'winter') {
-    px(ctx, 7, 5, 10, 2, '#eef6f4');
-    px(ctx, 5, 8, 4, 2, '#e2eeeb');
+    puff(10, 7, 3.2, '#ffffff');
+    puff(15, 8, 2.4, '#eef7f2');
+    px(ctx, 8, 16, 3, 1, '#e8f2ec');
   }
 }
 
 function drawFlower(ctx: Ctx, variant: number): void {
   px(ctx, 0, 0, 16, 16, 'rgba(0,0,0,0)');
-  const colors = ['#f0d75a', '#e88bb0', '#c9a0f0', '#f0f0f0'];
-  px(ctx, 7, 9, 2, 6, '#4f8c38');
-  px(ctx, 5, 11, 2, 1, '#6fae4f');
-  px(ctx, 9, 12, 2, 1, '#6fae4f');
-  disc(ctx, 8, 7, 2, colors[variant % colors.length]);
-  px(ctx, 7, 5, 2, 1, '#fff6c0');
-  px(ctx, 5, 7, 1, 1, '#fff6c0');
-  px(ctx, 10, 7, 1, 1, '#fff6c0');
+  const colors = ['#ffd83a', '#ff7eb0', '#b78cff', '#ffffff'];
+  const petal = colors[variant % colors.length];
+  // Chunky stem with two fat leaves.
+  px(ctx, 7, 9, 2, 6, '#3f9e44');
+  px(ctx, 4, 11, 3, 2, '#57b44e');
+  px(ctx, 9, 12, 3, 2, '#57b44e');
+  // Five round petals around a glossy golden centre.
+  const petalAt = (x: number, y: number): void => {
+    ctx.fillStyle = petal;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  petalAt(8, 4);
+  petalAt(5.5, 6.5);
+  petalAt(10.5, 6.5);
+  petalAt(6.5, 9.5);
+  petalAt(9.5, 9.5);
+  ctx.fillStyle = '#ffb83a';
+  ctx.beginPath();
+  ctx.arc(8, 7, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  px(ctx, 7, 6, 1, 1, '#ffe9a8');
 }
 
 function drawRock(ctx: Ctx): void {
@@ -216,16 +263,16 @@ function drawWater(ctx: Ctx, frame: number): void {
   // slide sideways and fade as the frame advances, so the surface
   // drifts instead of flashing.
   const grad = ctx.createLinearGradient(0, 0, 0, 16);
-  grad.addColorStop(0, '#6fb3dd');
-  grad.addColorStop(0.45, '#5198c8');
-  grad.addColorStop(1, '#3d7fb0');
+  grad.addColorStop(0, '#8fe3ff');
+  grad.addColorStop(0.45, '#55b8ec');
+  grad.addColorStop(1, '#2f9bd8');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
   // Pale shallows near the surface light, deep water below.
-  px(ctx, 0, 0, 16, 2, 'rgba(196, 235, 252, 0.35)');
-  px(ctx, 0, 2, 16, 1, 'rgba(140, 200, 232, 0.28)');
-  px(ctx, 0, 13, 16, 3, 'rgba(30, 86, 128, 0.30)');
-  px(ctx, 0, 15, 16, 1, 'rgba(20, 66, 102, 0.35)');
+  px(ctx, 0, 0, 16, 2, 'rgba(220, 248, 255, 0.5)');
+  px(ctx, 0, 2, 16, 1, 'rgba(170, 225, 250, 0.35)');
+  px(ctx, 0, 13, 16, 3, 'rgba(24, 110, 170, 0.35)');
+  px(ctx, 0, 15, 16, 1, 'rgba(16, 88, 140, 0.4)');
   // Broken wavelets: short dashes that travel with the frame.
   const bands: Array<[number, number, number]> = [
     [4, 4, 4],
@@ -236,16 +283,17 @@ function drawWater(ctx: Ctx, frame: number): void {
     const baseX = (i * 6 + frame * speed) % 16;
     const fade = frame === 1 ? 0.6 : 0.85;
     ctx.globalAlpha = fade;
-    px(ctx, baseX, y, len, 1, '#cdeffb');
-    ctx.globalAlpha = fade * 0.55;
-    px(ctx, (baseX + 9) % 16, y + 2 > 15 ? y - 3 : y + 2, Math.max(2, len - 2), 1, '#8fc6e8');
+    px(ctx, baseX, y, len, 2, '#ffffff');
+    ctx.globalAlpha = fade * 0.6;
+    px(ctx, (baseX + 9) % 16, y + 2 > 15 ? y - 3 : y + 2, Math.max(2, len - 2), 1, '#bdeaff');
     ctx.globalAlpha = 1;
   });
   // A few tiny sun glints that twinkle only on some frames.
   if (frame !== 1) {
     const gx = (frame * 5 + 3) % 16;
-    px(ctx, gx, 6, 1, 1, 'rgba(255,255,255,0.95)');
-    px(ctx, gx, 7, 1, 1, 'rgba(255,255,255,0.5)');
+    // Four-point cartoon sparkle.
+    px(ctx, gx, 6, 1, 3, 'rgba(255,255,255,0.95)');
+    px(ctx, gx - 1, 7, 3, 1, 'rgba(255,255,255,0.95)');
   }
   if (frame === 2) {
     px(ctx, 10, 2, 1, 1, 'rgba(255,255,255,0.8)');
@@ -254,20 +302,21 @@ function drawWater(ctx: Ctx, frame: number): void {
 }
 
 function drawSoil(ctx: Ctx, state: 'dry' | 'wet' | 'fert'): void {
-  const base = state === 'wet' ? '#6a4a2f' : '#8a5a34';
+  const base = state === 'wet' ? 0x7d522c : 0xa06a38;
   const grad = ctx.createLinearGradient(0, 0, 0, 16);
-  grad.addColorStop(0, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, state === 'wet' ? -6 : 12));
-  grad.addColorStop(1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, -14));
+  grad.addColorStop(0, shade(base, state === 'wet' ? -4 : 14));
+  grad.addColorStop(1, shade(base, -12));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
-  // Furrow ridges with a lit top edge and a shadowed base.
+  // Chunky rounded ridges: a fat sunlit band with a soft shadow under it,
+  // like tilled rows in a cartoon farm poster.
   for (let y = 2; y < 16; y += 4) {
-    px(ctx, 0, y, 16, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, -20));
-    px(ctx, 0, y + 1, 16, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, 16));
+    px(ctx, 0, y, 16, 2, shade(base, 22));
+    px(ctx, 0, y + 2, 16, 1, shade(base, -24));
   }
   const rng = mulberry32(state === 'wet' ? 77 : 33);
   for (let i = 0; i < 8; i++) {
-    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 1, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, -22));
+    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, shade(base, -26));
   }
   if (state === 'fert') {
     for (let i = 0; i < 10; i++) {
@@ -282,21 +331,23 @@ function drawSoil(ctx: Ctx, state: 'dry' | 'wet' | 'fert'): void {
 
 function drawPath(ctx: Ctx): void {
   const grad = ctx.createLinearGradient(0, 0, 0, 16);
-  grad.addColorStop(0, '#cfae78');
-  grad.addColorStop(1, '#b8935e');
+  grad.addColorStop(0, '#f2daa2');
+  grad.addColorStop(1, '#e3c07e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
   const rng = mulberry32(9);
-  for (let i = 0; i < 20; i++) {
-    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, i % 3 ? '#b28d58' : '#ddbd88');
+  for (let i = 0; i < 14; i++) {
+    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, i % 3 ? '#d3af6e' : '#fbeec4');
   }
-  // Scattered stepping stones with a bright top.
-  px(ctx, 3, 5, 3, 2, '#9c8a72');
-  px(ctx, 3, 5, 3, 1, '#c2b096');
-  px(ctx, 10, 10, 3, 2, '#9c8a72');
-  px(ctx, 10, 10, 3, 1, '#c2b096');
-  px(ctx, 0, 0, 16, 1, '#a9855a');
-  px(ctx, 0, 15, 16, 1, '#a9855a');
+  // Chunky stepping stones with a bright top and a soft shadow lip.
+  px(ctx, 3, 6, 4, 3, '#a08a6a');
+  px(ctx, 3, 5, 4, 2, '#cbb693');
+  px(ctx, 3, 5, 4, 1, '#e6d7b8');
+  px(ctx, 10, 11, 4, 3, '#a08a6a');
+  px(ctx, 10, 10, 4, 2, '#cbb693');
+  px(ctx, 10, 10, 4, 1, '#e6d7b8');
+  px(ctx, 0, 0, 16, 1, '#c9a45e');
+  px(ctx, 0, 15, 16, 1, '#c9a45e');
 }
 
 function drawPlayer(
@@ -1477,10 +1528,16 @@ function drawStructure(ctx: Ctx, def: BuildingDef, w: number, h: number): void {
   px(ctx, 2, h - 2, w - 4, 2, 'rgba(0,0,0,0.18)');
 
   if (!openLand && (def.kind === 'housing' || def.kind === 'storage' || def.kind === 'craft' || def.kind === 'greenhouse' || def.kind === 'automation')) {
+    // Thick warm-brown cartoon outline behind everything, then the wall
+    // inset inside it - the chunky poster look.
+    px(ctx, 1, roofH - 4, w - 2, h - roofH - 1, '#6b4426');
     px(ctx, 3, roofH, w - 6, h - roofH - 3, wall);
-    px(ctx, 3, roofH, w - 6, 2, shade(wallColor, 20));
+    px(ctx, 3, roofH, w - 6, 2, shade(wallColor, 24));
     px(ctx, 3, roofH, 2, h - roofH - 3, wallDark);
     px(ctx, 0, roofH - 5, w, 6, roof);
+    px(ctx, 0, roofH - 5, w, 2, shade(roofColor, 18));
+    // Glossy roof shine band.
+    px(ctx, 3, roofH - 5, Math.max(8, Math.round(w * 0.4)), 1, 'rgba(255,255,255,0.45)');
     px(ctx, 3, roofH - 8, w - 6, 4, roofDark);
     px(ctx, 0, roofH, w, 2, roofDark);
     for (let x = 6; x < w - 6; x += 9) px(ctx, x, roofH - 4, 2, 5, roofDark);
@@ -1488,9 +1545,12 @@ function drawStructure(ctx: Ctx, def: BuildingDef, w: number, h: number): void {
     px(ctx, Math.round(w / 2 - doorW / 2), h - 17, doorW, 15, woodDark);
     px(ctx, Math.round(w / 2 - doorW / 2) + 1, h - 16, doorW - 2, 13, wood);
     px(ctx, Math.round(w / 2) + 1, h - 10, 2, 2, '#e8c86a');
+    // Windows with chunky white frames.
+    px(ctx, 6, roofH + 5, 9, 7, '#fffdf6');
     px(ctx, 7, roofH + 6, 7, 5, '#8ec8d8');
     px(ctx, 8, roofH + 7, 5, 3, '#b8e8f0');
     if (w >= 56) {
+      px(ctx, w - 16, roofH + 5, 9, 7, '#fffdf6');
       px(ctx, w - 15, roofH + 6, 7, 5, '#8ec8d8');
       px(ctx, w - 14, roofH + 7, 5, 3, '#b8e8f0');
     }
@@ -1789,6 +1849,8 @@ function drawBuilding(ctx: Ctx, id: string, w: number, h: number): void {
       px(ctx, 4, 20, 2, h - 22, wallDark);
       // roof
       px(ctx, 0, 12, w, 10, roof);
+      px(ctx, 0, 12, w, 3, shade(0xb85a4a, 26));
+      px(ctx, 3, 13, Math.round(w * 0.4), 2, 'rgba(255,255,255,0.4)');
       px(ctx, 3, 8, w - 6, 5, roofDark);
       px(ctx, 0, 21, w, 2, '#7a342a');
       for (let x = 4; x < w - 4; x += 8) px(ctx, x, 12, 4, 10, roofDark);
@@ -1816,6 +1878,8 @@ function drawBuilding(ctx: Ctx, id: string, w: number, h: number): void {
       px(ctx, 2, 18, w - 4, 2, '#c85a4c');
       px(ctx, 2, 18, 2, h - 20, '#8a3428');
       px(ctx, 0, 10, w, 9, '#8a3428');
+      px(ctx, 0, 10, w, 3, '#b0483c');
+      px(ctx, 3, 11, Math.round(w * 0.35), 2, 'rgba(255,255,255,0.28)');
       px(ctx, 4, 6, w - 8, 5, '#a8402f');
       px(ctx, 0, 10, w, 2, '#6b241c');
       for (let x = 6; x < w - 6; x += 10) px(ctx, x, 12, 4, 7, '#6b241c');
@@ -2264,13 +2328,28 @@ function drawFestivalBanner(ctx: Ctx): void {
 
 function drawBush(ctx: Ctx): void {
   px(ctx, 0, 0, 20, 14, 'rgba(0,0,0,0)');
-  disc(ctx, 6, 9, 4, '#3f7d3a');
-  disc(ctx, 12, 8, 5, '#4f8c38');
-  disc(ctx, 16, 10, 3, '#5b9b3a');
-  disc(ctx, 9, 6, 3, '#5b9b3a');
-  px(ctx, 4, 12, 13, 2, '#2f5f2c');
-  px(ctx, 7, 5, 2, 1, '#7ab95a');
-  px(ctx, 13, 7, 2, 1, '#7ab95a');
+  // Puffy cartoon bush: dark outline puffs, bright puffs on top, gloss
+  // spot and juicy berry dots.
+  const puff = (x: number, y: number, r: number, c: string): void => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  puff(6, 10, 4.5, '#2f6b2a');
+  puff(12, 9, 5.5, '#2f6b2a');
+  puff(16, 11, 3.5, '#2f6b2a');
+  puff(6, 9, 4, '#4f9e3d');
+  puff(12, 8, 5, '#5cab40');
+  puff(16, 10, 3, '#5cab40');
+  puff(10, 6, 3, '#71c250');
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  ctx.ellipse(9, 5, 2.4, 1.2, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  puff(8, 10, 1.1, '#e8452e');
+  puff(14, 11, 1.1, '#ff6a8a');
+  puff(12, 7, 1, '#ffb83a');
 }
 
 function drawBird(ctx: Ctx, frame: number): void {
@@ -2305,34 +2384,39 @@ function drawButterfly(ctx: Ctx, frame: number, variant: number): void {
 
 function drawFence(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 14, 'rgba(0,0,0,0)');
+  // Chunky white pickets with a warm shadow lip (cartoon farm style).
   px(ctx, 0, 8, 16, 2, 'rgba(0,0,0,0.14)');
-  px(ctx, 0, 4, 16, 3, '#d8b07a');
-  px(ctx, 0, 6, 16, 1, '#a87844');
-  px(ctx, 0, 10, 16, 3, '#c49a66');
-  px(ctx, 0, 12, 16, 1, '#96703c');
-  px(ctx, 1, 1, 3, 13, '#8a5a34');
-  px(ctx, 1, 1, 1, 13, '#b98a56');
-  px(ctx, 1, 1, 3, 1, '#e0c094');
-  px(ctx, 12, 1, 3, 13, '#8a5a34');
-  px(ctx, 12, 1, 1, 13, '#b98a56');
-  px(ctx, 12, 1, 3, 1, '#e0c094');
+  px(ctx, 0, 4, 16, 3, '#fffaf0');
+  px(ctx, 0, 6, 16, 1, '#e3d3ae');
+  px(ctx, 0, 10, 16, 3, '#fdf3dc');
+  px(ctx, 0, 12, 16, 1, '#dcc69c');
+  px(ctx, 1, 1, 3, 13, '#f7ecd2');
+  px(ctx, 1, 1, 1, 13, '#ffffff');
+  px(ctx, 1, 1, 3, 1, '#fffdf6');
+  px(ctx, 3, 1, 1, 13, '#dcc69c');
+  px(ctx, 12, 1, 3, 13, '#f7ecd2');
+  px(ctx, 12, 1, 1, 13, '#ffffff');
+  px(ctx, 12, 1, 3, 1, '#fffdf6');
+  px(ctx, 14, 1, 1, 13, '#dcc69c');
   px(ctx, 1, 14, 14, 1, 'rgba(0,0,0,0.18)');
 }
 
 /** An upright rail piece, used for the left and right edges of a field fence. */
 function drawFenceVertical(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 16, 'rgba(0,0,0,0)');
-  px(ctx, 5, 0, 2, 16, '#d8b07a');
-  px(ctx, 9, 0, 2, 16, '#c49a66');
-  px(ctx, 4, 0, 1, 16, '#e6c79b');
-  px(ctx, 8, 0, 1, 16, '#a87844');
-  px(ctx, 11, 0, 1, 16, '#96703c');
-  px(ctx, 2, 1, 12, 3, '#8a5a34');
-  px(ctx, 2, 1, 1, 3, '#b98a56');
-  px(ctx, 2, 1, 12, 1, '#e0c094');
-  px(ctx, 2, 12, 12, 3, '#8a5a34');
-  px(ctx, 2, 12, 1, 3, '#b98a56');
-  px(ctx, 2, 12, 12, 1, '#e0c094');
+  px(ctx, 5, 0, 2, 16, '#fffaf0');
+  px(ctx, 9, 0, 2, 16, '#fdf3dc');
+  px(ctx, 4, 0, 1, 16, '#ffffff');
+  px(ctx, 8, 0, 1, 16, '#e3d3ae');
+  px(ctx, 10, 0, 1, 16, '#dcc69c');
+  px(ctx, 2, 1, 12, 3, '#f7ecd2');
+  px(ctx, 2, 1, 1, 3, '#ffffff');
+  px(ctx, 2, 1, 12, 1, '#fffdf6');
+  px(ctx, 13, 1, 1, 3, '#dcc69c');
+  px(ctx, 2, 12, 12, 3, '#f7ecd2');
+  px(ctx, 2, 12, 1, 3, '#ffffff');
+  px(ctx, 2, 12, 12, 1, '#fffdf6');
+  px(ctx, 13, 12, 1, 3, '#dcc69c');
   px(ctx, 3, 15, 11, 1, 'rgba(0,0,0,0.18)');
 }
 
@@ -2353,13 +2437,21 @@ function drawGatePost(ctx: Ctx): void {
 /** A clipped hedge strip that runs along a field's outer edge. */
 function drawHedgeStrip(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 8, 'rgba(0,0,0,0)');
-  px(ctx, 0, 3, 16, 4, '#3f7a38');
-  px(ctx, 0, 3, 16, 1, '#5c9c48');
-  px(ctx, 0, 6, 16, 1, '#2e5e2a');
-  for (let i = 0; i < 16; i += 3) {
-    px(ctx, i, 2, 2, 1, '#6cb054');
-    px(ctx, i + 1, 7, 2, 1, '#264f24');
-  }
+  // Row of little puffs with dark outline and sunlit tops.
+  const puff = (x: number, y: number, r: number, c: string): void => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  puff(3, 5, 3.2, '#2f6b2a');
+  puff(8, 4, 3.4, '#2f6b2a');
+  puff(13, 5, 3.2, '#2f6b2a');
+  puff(3, 4, 2.7, '#4f9e3d');
+  puff(8, 3, 2.9, '#5cab40');
+  puff(13, 4, 2.7, '#5cab40');
+  puff(6, 2, 1.6, '#71c250');
+  puff(11, 2, 1.6, '#71c250');
 }
 
 function drawLilypad(ctx: Ctx): void {

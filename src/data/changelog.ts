@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.10.0';
+export const GAME_VERSION = '3.12.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,16 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.12.0',
+    date: '2026-11-25',
+    title: 'Hay Day style: a bright cartoon farm everywhere',
+    changes: [
+      'The whole farm now wears the cheerful mobile-farm look: vivid patchwork grass, puffy cloud trees, glossy cyan water, chunky fresh-tilled soil, white picket fences and bold outlined buildings.',
+      'Every menu and panel became a warm wooden sign with a green header bar, cream cards and big juicy buttons — green to confirm, red to close — that squish down when you press them, just like a real cartoon button.',
+      'Headings now use Fredoka, a rounded display font, so titles, coins and level numbers feel friendly and chunky everywhere, from the main menu to the fishing pond window.'
+    ]
+  },
   {
     version: '3.11.0',
     date: '2026-11-24',

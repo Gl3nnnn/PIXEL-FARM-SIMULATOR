@@ -1,5 +1,6 @@
 ﻿import Phaser from 'phaser';
 import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/fredoka/index.css';
 import './styles/main.css';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
