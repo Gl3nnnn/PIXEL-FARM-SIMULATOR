@@ -2180,18 +2180,29 @@ export class GameScene extends Phaser.Scene {
     const weather = this.state.data.weather;
     const weatherDark = weather === 'storm' ? 0.2 : weather === 'rain' ? 0.13 : weather === 'fog' ? 0.12 : weather === 'snow' ? 0.06 : weather === 'wind' ? 0.04 : weather === 'cloudy' ? 0.07 : 0;
     let overlayColor = 0x08142e;
-    let overlayAlpha = Math.max(night * 0.48, weatherDark);
+    let overlayAlpha = Math.max(night * 0.5, weatherDark);
+    if (minute >= 330 && minute < 470) {
+      // Golden dawn wash as the sun comes up.
+      overlayColor = 0xffb57a;
+      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 400) / 70) * 0.14);
+    } else if (minute >= 470 && minute < 990) {
+      // Gentle warm grade at midday so the whole farm glows.
+      overlayColor = 0xffe9b0;
+      overlayAlpha = Math.max(weatherDark, 0.045);
+    }
     if (minute >= 990 && minute < 1150) {
-      overlayColor = 0xff9258;
-      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 1070) / 80) * 0.18);
+      overlayColor = 0xff8f4d;
+      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 1070) / 80) * 0.22);
     }
     if (this.lightOverlay) this.lightOverlay.setFillStyle(overlayColor, overlayAlpha);
+    // The soft edge darkens a touch at night for a cosy, cinematic feel.
+    this.vignetteOverlay?.setAlpha(0.82 + night * 0.18);
 
     if (this.ambientOverlay) {
-      const top = minute < 450 ? 0x274b76 : minute < 1020 ? 0x88c4e8 : minute < 1150 ? 0x4b527e : 0x07142e;
-      const bottom = minute < 450 ? 0xffb57a : minute < 1020 ? 0xd8ecdc : minute < 1150 ? 0xff9a62 : 0x122846;
-      const topAlpha = minute < 450 ? 0.16 : minute < 1020 ? 0.02 : minute < 1150 ? 0.15 : 0.34;
-      const bottomAlpha = minute < 450 ? 0.13 : minute < 1020 ? 0.03 : minute < 1150 ? 0.16 : 0.2;
+      const top = minute < 450 ? 0x2e5a8c : minute < 1020 ? 0x9fd8e8 : minute < 1150 ? 0x55608e : 0x07142e;
+      const bottom = minute < 450 ? 0xffc98a : minute < 1020 ? 0xe8f5d8 : minute < 1150 ? 0xff9a62 : 0x122846;
+      const topAlpha = minute < 450 ? 0.18 : minute < 1020 ? 0.05 : minute < 1150 ? 0.16 : 0.36;
+      const bottomAlpha = minute < 450 ? 0.15 : minute < 1020 ? 0.04 : minute < 1150 ? 0.18 : 0.22;
       this.ambientOverlay.clear();
       this.ambientOverlay.fillGradientStyle(
         top,

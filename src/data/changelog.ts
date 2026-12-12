@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.6.0';
+export const GAME_VERSION = '3.8.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.8.0',
+    date: '2026-11-21',
+    title: 'A modern app around the farm: glass HUD, sheets, bigger tap targets',
+    changes: [
+      'The whole app shell was rebuilt in a clean 2027 style: frosted deep-green glass for the clock, coins and hotbar, warm cream panels with big soft corners, and one matching style for every button, card and popup.',
+      'On phones, panels now slide up as bottom sheets that respect the notch and home-bar area, the hotbar and menus are easier to tap, and nothing spills off the edge of a small screen.',
+      'Text is cleaner and steadier: numbers no longer jump around as they change, headings are calmer, and keyboard focus shows a clear ring. Reduced-motion settings now calm the menus down too.',
+      'The loading screen, main menu and install colours match the new look, so the game feels like one polished app from the first tap.'
+    ]
+  },
+  {
+    version: '3.7.0',
+    date: '2026-11-20',
+    title: 'A modern look: sunlit fields, glass menus',
+    changes: [
+      'The whole farm got a fresh coat of paint: grass now glows in the sun with dew sparkles, trees have a bright sunlit edge, ponds shimmer, soil furrows catch the light, and paths have stepping stones.',
+      'Each season wears richer colours - fresher spring greens, deeper summer shade, golden fall fields and cleaner winter snow-light.',
+      'Daylight feels alive: a golden wash at dawn, a warm glow at noon, a deeper orange sunset, and cosier lamplight at night with a softer edge around the screen.',
+      'Menus are now smooth glass panels with rounded corners and pill buttons that lift when you hover them, and the on-screen clock and buttons got the same frosted-glass finish.'
+    ]
+  },
   {
     version: '3.6.0',
     date: '2026-11-19',

@@ -78,16 +78,35 @@ function disc(ctx: Ctx, cx: number, cy: number, r: number, color: string | numbe
 }
 
 function grassTile(ctx: Ctx, w: number, h: number, base: number, rng: () => number): void {
-  px(ctx, 0, 0, w, h, base);
+  // Modern wash: gentle top-light gradient so the field feels sunlit, not flat.
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, shade(base, 14));
+  grad.addColorStop(0.55, hex(base));
+  grad.addColorStop(1, shade(base, -10));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  // Soft sun pools and cool shade pockets.
+  for (let i = 0; i < 3; i++) {
+    const x = Math.floor(rng() * (w - 6));
+    const y = Math.floor(rng() * (h - 4));
+    ctx.fillStyle = shade(base, i === 2 ? -18 : 22);
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(x, y, 5, 3);
+    ctx.globalAlpha = 1;
+  }
+  // Blades with a bright tip so they catch the light.
   for (let i = 0; i < 26; i++) {
     const x = Math.floor(rng() * w);
-    const y = Math.floor(rng() * h);
-    px(ctx, x, y, 1, 2, shade(base, rng() > 0.5 ? 18 : -16));
+    const y = Math.floor(rng() * (h - 1));
+    const lit = rng() > 0.45;
+    px(ctx, x, y, 1, 2, shade(base, lit ? 20 : -16));
+    if (lit) px(ctx, x, y, 1, 1, shade(base, 38));
   }
-  for (let i = 0; i < 4; i++) {
-    const x = Math.floor(rng() * (w - 2));
-    const y = Math.floor(rng() * (h - 2));
-    px(ctx, x, y, 2, 1, shade(base, 26));
+  // Dew sparkles.
+  for (let i = 0; i < 3; i++) {
+    const x = Math.floor(rng() * (w - 1));
+    const y = Math.floor(rng() * h);
+    px(ctx, x, y, 1, 1, shade(base, 52));
   }
 }
 
@@ -101,9 +120,11 @@ function drawTree(ctx: Ctx, season: Season): void {
   ctx.beginPath();
   ctx.ellipse(12, 29, 9, 3, 0, 0, Math.PI * 2);
   ctx.fill();
-  // trunk
+  // trunk with a sun side and a shaded side
   px(ctx, 10, 19, 4, 10, '#6b4a2a');
-  px(ctx, 10, 19, 1, 10, '#835c36');
+  px(ctx, 10, 19, 1, 10, '#8a6338');
+  px(ctx, 13, 19, 1, 10, '#54381e');
+  px(ctx, 11, 23, 2, 1, '#54381e');
   // canopy blocks
   px(ctx, 8, 4, 8, 16, dark);
   px(ctx, 6, 6, 12, 12, dark);
@@ -113,6 +134,13 @@ function drawTree(ctx: Ctx, season: Season): void {
   px(ctx, 15, 10, 4, 4, shade(dark, -12));
   px(ctx, 6, 15, 12, 3, shade(dark, -18));
   px(ctx, 9, 13, 2, 2, shade(light, 18));
+  // Modern rim light: sun-kissed top edge and dappled leaf sparkle.
+  px(ctx, 7, 4, 8, 1, shade(light, 34));
+  px(ctx, 5, 6, 5, 1, shade(light, 26));
+  px(ctx, 6, 8, 1, 6, shade(light, 12));
+  px(ctx, 10, 7, 2, 2, shade(light, 24));
+  px(ctx, 13, 12, 2, 1, shade(light, 16));
+  px(ctx, 8, 16, 3, 1, shade(light, 10));
   if (season === 'fall') {
     px(ctx, 8, 9, 2, 2, '#e2a13a');
     px(ctx, 14, 14, 2, 2, '#c9722a');
@@ -183,24 +211,39 @@ function drawMineRock(ctx: Ctx, kind: 'stone' | 'copper' | 'iron' | 'gold' | 'ge
 }
 
 function drawWater(ctx: Ctx, frame: number): void {
-  px(ctx, 0, 0, 16, 16, '#4e93c4');
+  // Depth gradient: bright shallows at the top, calm deep water below.
+  const grad = ctx.createLinearGradient(0, 0, 0, 16);
+  grad.addColorStop(0, '#63a8d8');
+  grad.addColorStop(0.5, '#4e93c4');
+  grad.addColorStop(1, '#3d7fb2');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 16, 16);
   for (let y = 0; y < 16; y += 4) {
     px(ctx, 0, y, 16, 1, '#4485b4');
   }
+  // Sun sparkle that dances with the frame.
   const offset = frame * 4;
   for (let i = 0; i < 3; i++) {
     const x = (i * 6 + offset) % 16;
-    px(ctx, x, 3 + i * 5, 4, 1, '#9fd4ee');
-    px(ctx, (x + 9) % 16, 5 + i * 5, 2, 1, '#6fb0d8');
+    px(ctx, x, 3 + i * 5, 4, 1, '#bfe6f8');
+    px(ctx, x + 1, 3 + i * 5, 1, 1, '#ffffff');
+    px(ctx, (x + 9) % 16, 5 + i * 5, 2, 1, '#7fb8de');
   }
+  px(ctx, 2, 1, 3, 1, 'rgba(255,255,255,0.5)');
+  px(ctx, 11, 14, 3, 1, 'rgba(255,255,255,0.35)');
 }
 
 function drawSoil(ctx: Ctx, state: 'dry' | 'wet' | 'fert'): void {
   const base = state === 'wet' ? '#6a4a2f' : '#8a5a34';
-  px(ctx, 0, 0, 16, 16, base);
+  const grad = ctx.createLinearGradient(0, 0, 0, 16);
+  grad.addColorStop(0, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, state === 'wet' ? -6 : 12));
+  grad.addColorStop(1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, -14));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 16, 16);
+  // Furrow ridges with a lit top edge and a shadowed base.
   for (let y = 2; y < 16; y += 4) {
-    px(ctx, 0, y, 16, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, -18));
-    px(ctx, 0, y + 1, 16, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, 10));
+    px(ctx, 0, y, 16, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, -20));
+    px(ctx, 0, y + 1, 16, 1, shade(state === 'wet' ? 0x6a4a2f : 0x8a5a34, 16));
   }
   const rng = mulberry32(state === 'wet' ? 77 : 33);
   for (let i = 0; i < 8; i++) {
@@ -218,11 +261,20 @@ function drawSoil(ctx: Ctx, state: 'dry' | 'wet' | 'fert'): void {
 }
 
 function drawPath(ctx: Ctx): void {
-  px(ctx, 0, 0, 16, 16, '#c4a06a');
+  const grad = ctx.createLinearGradient(0, 0, 0, 16);
+  grad.addColorStop(0, '#cfae78');
+  grad.addColorStop(1, '#b8935e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 16, 16);
   const rng = mulberry32(9);
   for (let i = 0; i < 20; i++) {
-    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, i % 3 ? '#b28d58' : '#d4b27c');
+    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, i % 3 ? '#b28d58' : '#ddbd88');
   }
+  // Scattered stepping stones with a bright top.
+  px(ctx, 3, 5, 3, 2, '#9c8a72');
+  px(ctx, 3, 5, 3, 1, '#c2b096');
+  px(ctx, 10, 10, 3, 2, '#9c8a72');
+  px(ctx, 10, 10, 3, 1, '#c2b096');
   px(ctx, 0, 0, 16, 1, '#a9855a');
   px(ctx, 0, 15, 16, 1, '#a9855a');
 }
@@ -1192,6 +1244,16 @@ function drawCrop(ctx: Ctx, def: CropDef, stage: number): void {
       }
       px(ctx, 4, 15, 8, 1, '#9bb85a');
       break;
+  }
+  // Modern finish: a soft contact shadow under the plant and, when ripe,
+  // one sun-kissed sparkle so ready crops pop at a glance.
+  ctx.fillStyle = 'rgba(30, 20, 8, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(8, 15, 6, 1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (stage === 3) {
+    px(ctx, 6, 4, 1, 1, 'rgba(255, 252, 210, 0.9)');
+    px(ctx, 5, 5, 1, 1, 'rgba(255, 244, 170, 0.7)');
   }
 }
 
@@ -2334,19 +2396,20 @@ function drawShadowSoft(ctx: Ctx, w: number, h: number): void {
 
 function drawGlow(ctx: Ctx, w: number, h: number): void {
   const gradient = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
-  gradient.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
-  gradient.addColorStop(0.22, 'rgba(255, 236, 170, 0.55)');
-  gradient.addColorStop(0.58, 'rgba(255, 196, 100, 0.16)');
+  gradient.addColorStop(0, 'rgba(255, 252, 230, 1)');
+  gradient.addColorStop(0.18, 'rgba(255, 240, 180, 0.72)');
+  gradient.addColorStop(0.45, 'rgba(255, 205, 110, 0.28)');
+  gradient.addColorStop(0.75, 'rgba(255, 180, 80, 0.08)');
   gradient.addColorStop(1, 'rgba(255, 180, 80, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, w, h);
 }
 
 function drawVignette(ctx: Ctx, w: number, h: number): void {
-  const gradient = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, w * 0.62);
-  gradient.addColorStop(0, 'rgba(6, 14, 18, 0)');
-  gradient.addColorStop(0.66, 'rgba(6, 14, 18, 0.1)');
-  gradient.addColorStop(1, 'rgba(4, 9, 14, 0.48)');
+  const gradient = ctx.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.64);
+  gradient.addColorStop(0, 'rgba(8, 16, 20, 0)');
+  gradient.addColorStop(0.62, 'rgba(8, 16, 20, 0.08)');
+  gradient.addColorStop(1, 'rgba(5, 10, 16, 0.42)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, w, h);
 }
