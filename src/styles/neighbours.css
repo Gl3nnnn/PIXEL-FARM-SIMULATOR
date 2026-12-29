@@ -1,0 +1,182 @@
+/* Visiting a neighbour's farm: a small bar on top, and messages at the bottom. */
+
+/* The farm's own HUD steps aside while you are on someone else's land. */
+body.visiting-neighbour #game-ui {
+  display: none;
+}
+
+body.visiting-neighbour canvas {
+  cursor: pointer;
+}
+
+.neighbour-hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  pointer-events: none;
+  font-family: 'Fredoka', 'Inter', system-ui, sans-serif;
+}
+
+.neighbour-hud-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(720px, 100%);
+  padding: 7px 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf0, #f3e6cd);
+  box-shadow:
+    0 3px 0 #cdb894,
+    0 10px 22px rgba(60, 42, 24, 0.22);
+  pointer-events: auto;
+}
+
+.neighbour-back {
+  flex: none;
+  border: none;
+  border-radius: 13px;
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #3c2a18;
+  background: linear-gradient(180deg, #ffd978, #f0b73f);
+  box-shadow:
+    0 3px 0 #b5822a,
+    0 5px 12px rgba(60, 42, 24, 0.22);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.neighbour-back:hover {
+  transform: translateY(-1px);
+}
+
+.neighbour-back:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #b5822a;
+}
+
+.neighbour-hud-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.neighbour-hud-name strong {
+  font-size: 17px;
+  color: #3c2a18;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.neighbour-hud-name span {
+  font-size: 13px;
+  color: #7a6242;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.neighbour-hud-hint {
+  padding: 5px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #3c2a18;
+  background: rgba(255, 250, 240, 0.9);
+  box-shadow: 0 2px 0 rgba(205, 184, 148, 0.8);
+}
+
+.neighbour-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 41;
+  max-width: min(560px, 92vw);
+  padding: 11px 18px;
+  border-radius: 16px;
+  font-family: 'Fredoka', 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  color: #3c2a18;
+  background: linear-gradient(180deg, #fffaf0, #f3e6cd);
+  box-shadow:
+    0 3px 0 #cdb894,
+    0 12px 26px rgba(60, 42, 24, 0.24);
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.neighbour-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.neighbour-toast.success {
+  background: linear-gradient(180deg, #eefbe0, #d7f2c0);
+  box-shadow:
+    0 3px 0 #a9cf8c,
+    0 12px 26px rgba(60, 42, 24, 0.22);
+}
+
+.neighbour-toast.reward {
+  background: linear-gradient(180deg, #fff6d6, #ffe6a3);
+  box-shadow:
+    0 3px 0 #d8b559,
+    0 12px 26px rgba(60, 42, 24, 0.22);
+}
+
+.neighbour-toast.error {
+  background: linear-gradient(180deg, #ffe9e4, #ffd0c6);
+  box-shadow:
+    0 3px 0 #d99a8c,
+    0 12px 26px rgba(60, 42, 24, 0.22);
+}
+
+@media (max-width: 620px) {
+  .neighbour-hud {
+    padding: 8px 8px 6px;
+  }
+
+  .neighbour-hud-top {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .neighbour-back {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+
+  .neighbour-hud-name strong {
+    font-size: 15px;
+  }
+
+  .neighbour-hud-name span {
+    font-size: 11px;
+  }
+
+  .neighbour-hud-hint {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+
+  .neighbour-toast {
+    bottom: 16px;
+    font-size: 13px;
+    padding: 9px 14px;
+  }
+}

@@ -20,6 +20,8 @@ export interface UIContext {
   toggleMap(): void;
   warpHome(): void;
   exitToMenu(): void;
+  /** Walks the player onto a neighbour's farm. */
+  visitNeighbour(id: string): void;
   openPanel(id: string): void;
   isBuildMode(): boolean;
   setPanelRefresh(fn: (() => void) | null): void;

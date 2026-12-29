@@ -27,6 +27,7 @@ import {
 } from '../data/definitions';
 import type { AnimalDef, AppearanceSave, BuildingDef, CropDef, NpcDef, Season } from '../types';
 import { mulberry32 } from '../systems/util';
+import { ANIMAL_SPRITE_H, ANIMAL_SPRITE_W, drawAnimalSprite } from './animalArt';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -85,25 +86,30 @@ function grassTile(ctx: Ctx, w: number, h: number, base: number, rng: () => numb
   grad.addColorStop(1, shade(base, -10));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  // Soft sun pools and cool shade pockets.
+  // Soft sun pools and cool shade pockets: wide, faint ellipses so the
+  // ground melts between light and shade instead of showing confetti
+  // rectangles that repeat on every tile.
   for (let i = 0; i < 3; i++) {
-    const x = Math.floor(rng() * (w - 6));
-    const y = Math.floor(rng() * (h - 4));
-    ctx.fillStyle = shade(base, i === 2 ? -18 : 22);
-    ctx.globalAlpha = 0.5;
-    ctx.fillRect(x, y, 5, 3);
+    const x = 3 + Math.floor(rng() * (w - 6));
+    const y = 3 + Math.floor(rng() * (h - 6));
+    ctx.fillStyle = shade(base, i === 2 ? -16 : 20);
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 4 + rng() * 3, 2.5 + rng() * 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalAlpha = 1;
   }
-  // Blades with a bright tip so they catch the light.
-  for (let i = 0; i < 26; i++) {
+  // Blades with a bright tip so they catch the light. Fewer, so the
+  // surface stays calm at zoom-out instead of buzzing with noise.
+  for (let i = 0; i < 16; i++) {
     const x = Math.floor(rng() * w);
     const y = Math.floor(rng() * (h - 1));
     const lit = rng() > 0.45;
     px(ctx, x, y, 1, 2, shade(base, lit ? 20 : -16));
     if (lit) px(ctx, x, y, 1, 1, shade(base, 38));
   }
-  // Dew sparkles.
-  for (let i = 0; i < 3; i++) {
+  // One dew sparkle per tile at most, so tiles don't glitter in a grid.
+  for (let i = 0; i < 1; i++) {
     const x = Math.floor(rng() * (w - 1));
     const y = Math.floor(rng() * h);
     px(ctx, x, y, 1, 1, shade(base, 52));
@@ -131,10 +137,10 @@ function drawTree(ctx: Ctx, season: Season): void {
   const dark = info.tree;
   const light = info.tree2;
   px(ctx, 0, 0, 24, 32, 'rgba(0,0,0,0)');
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  // shadow: a firm contact shadow so trees sit on the ground
+  ctx.fillStyle = 'rgba(0,0,0,0.26)';
   ctx.beginPath();
-  ctx.ellipse(12, 29, 9, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(12, 29, 10, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
   // trunk with a sun side and a shaded side
   px(ctx, 10, 19, 4, 10, '#6b4a2a');
@@ -268,12 +274,12 @@ function drawWater(ctx: Ctx, frame: number): void {
   grad.addColorStop(1, '#2f9bd8');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
-  // Pale shallows near the surface light, deep water below.
-  px(ctx, 0, 0, 16, 2, 'rgba(220, 248, 255, 0.5)');
-  px(ctx, 0, 2, 16, 1, 'rgba(170, 225, 250, 0.35)');
-  px(ctx, 0, 13, 16, 3, 'rgba(24, 110, 170, 0.35)');
-  px(ctx, 0, 15, 16, 1, 'rgba(16, 88, 140, 0.4)');
-  // Broken wavelets: short dashes that travel with the frame.
+  // No hard bands: a repeating tile must never show a stripe at its
+  // edges, or the lake turns into a stack of blue blocks. One very
+  // faint deepening toward the bottom is all the texture gets.
+  px(ctx, 0, 13, 16, 3, 'rgba(24, 110, 170, 0.18)');
+  // Broken wavelets: short, thin, translucent dashes that travel with
+  // the frame and fade quickly, like light moving on real water.
   const bands: Array<[number, number, number]> = [
     [4, 4, 4],
     [3, 8, 3],
@@ -281,23 +287,20 @@ function drawWater(ctx: Ctx, frame: number): void {
   ];
   bands.forEach(([len, y, speed], i) => {
     const baseX = (i * 6 + frame * speed) % 16;
-    const fade = frame === 1 ? 0.6 : 0.85;
-    ctx.globalAlpha = fade;
-    px(ctx, baseX, y, len, 2, '#ffffff');
-    ctx.globalAlpha = fade * 0.6;
-    px(ctx, (baseX + 9) % 16, y + 2 > 15 ? y - 3 : y + 2, Math.max(2, len - 2), 1, '#bdeaff');
+    ctx.globalAlpha = frame === 1 ? 0.3 : 0.45;
+    px(ctx, baseX, y, len, 1, '#e8f8ff');
+    ctx.globalAlpha = 0.2;
+    px(ctx, (baseX + 9) % 16, y + 2 > 15 ? y - 3 : y + 2, Math.max(2, len - 2), 1, '#cdefff');
     ctx.globalAlpha = 1;
   });
-  // A few tiny sun glints that twinkle only on some frames.
+  // A single tiny glint on two frames out of three, never a plus-sign
+  // sparkle (those repeat in a visible grid across a lake).
   if (frame !== 1) {
     const gx = (frame * 5 + 3) % 16;
-    // Four-point cartoon sparkle.
-    px(ctx, gx, 6, 1, 3, 'rgba(255,255,255,0.95)');
-    px(ctx, gx - 1, 7, 3, 1, 'rgba(255,255,255,0.95)');
+    px(ctx, gx, 6, 2, 1, 'rgba(255,255,255,0.75)');
   }
   if (frame === 2) {
-    px(ctx, 10, 2, 1, 1, 'rgba(255,255,255,0.8)');
-    px(ctx, 4, 14, 1, 1, 'rgba(255,255,255,0.55)');
+    px(ctx, 10, 2, 1, 1, 'rgba(255,255,255,0.6)');
   }
 }
 
@@ -336,18 +339,28 @@ function drawPath(ctx: Ctx): void {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
   const rng = mulberry32(9);
-  for (let i = 0; i < 14; i++) {
+  ctx.globalAlpha = 0.75;
+  for (let i = 0; i < 10; i++) {
     px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, i % 3 ? '#d3af6e' : '#fbeec4');
   }
-  // Chunky stepping stones with a bright top and a soft shadow lip.
-  px(ctx, 3, 6, 4, 3, '#a08a6a');
-  px(ctx, 3, 5, 4, 2, '#cbb693');
-  px(ctx, 3, 5, 4, 1, '#e6d7b8');
-  px(ctx, 10, 11, 4, 3, '#a08a6a');
-  px(ctx, 10, 10, 4, 2, '#cbb693');
-  px(ctx, 10, 10, 4, 1, '#e6d7b8');
-  px(ctx, 0, 0, 16, 1, '#c9a45e');
-  px(ctx, 0, 15, 16, 1, '#c9a45e');
+  ctx.globalAlpha = 1;
+  // Rounded stepping stones: soft shadow lip under a sunlit top, and no
+  // drawn border lines (tile-edge lines made every path read as a grid
+  // of orange slabs).
+  const stone = (x: number, y: number, wStone: number): void => {
+    ctx.fillStyle = '#a08a6a';
+    ctx.beginPath();
+    ctx.ellipse(x + wStone / 2, y + 2, wStone / 2, 1.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cbb693';
+    ctx.beginPath();
+    ctx.ellipse(x + wStone / 2, y + 1, wStone / 2, 1.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e6d7b8';
+    ctx.fillRect(x + 1, y, wStone - 2, 1);
+  };
+  stone(3, 5, 4);
+  stone(10, 10, 4);
 }
 
 function drawPlayer(
@@ -1467,52 +1480,6 @@ function drawPlant(ctx: Ctx, def: CropDef, stage: number): void {
   }
 }
 
-function drawCreature(ctx: Ctx, def: AnimalDef, frame: number): void {
-  const [body, body2, accent] = def.colors;
-  const b = hex(body);
-  const b2 = hex(body2);
-  const a = hex(accent);
-  const leg = frame === 0 ? 0 : 1;
-
-  switch (def.art) {
-    case 'bush':
-      disc(ctx, 11, 9, 4, b);
-      disc(ctx, 6, 10, 4, b2);
-      px(ctx, 4, 6, 6, 6, b);
-      px(ctx, 13, 5, 4, 5, b);
-      px(ctx, 14, 3, 2, 2, b);
-      px(ctx, 13, 6, 1, 1, '#2a1a0a');
-      px(ctx, 16, 7, 2, 1, a);
-      px(ctx, 7, 12, 1, 3 - leg, b2);
-      px(ctx, 11, 13 + leg, 1, 2 - leg, b2);
-      px(ctx, 2, 9, 2, 2, b2);
-      px(ctx, 8, 8, 1, 1, '#f8f8f0');
-      break;
-    case 'tall':
-      px(ctx, 5, 6, 9, 6, b);
-      px(ctx, 4, 7, 2, 4, b2);
-      px(ctx, 12, 4, 4, 4, b);
-      px(ctx, 13, 2, 2, 2, a);
-      px(ctx, 14, 6, 1, 1, '#2a1a0a');
-      px(ctx, 8, 7, 4, 2, b2);
-      px(ctx, 6, 12, 1, 4 - leg, b2);
-      px(ctx, 12, 12 + leg, 1, 4 - leg, b2);
-      px(ctx, 3, 5, 1, 3, b2);
-      px(ctx, 9, 9, 1, 1, '#f8f8f0');
-      break;
-    default:
-      disc(ctx, 9, 9, 4, b);
-      disc(ctx, 5, 8, 3, b2);
-      px(ctx, 13, 5, 4, 4, b);
-      px(ctx, 14, 3, 2, 2, a);
-      px(ctx, 14, 6, 1, 1, '#2a1a0a');
-      px(ctx, 7, 13, 1, 3 - leg, b2);
-      px(ctx, 11, 13 + leg, 1, 3 - leg, b2);
-      px(ctx, 8, 7, 1, 1, '#f8f8f0');
-      break;
-  }
-}
-
 function drawStructure(ctx: Ctx, def: BuildingDef, w: number, h: number): void {
   const hexc = hex;
   const [wallColor, wallDarkColor, roofColor] = def.colors ?? [0xd8b98a, 0xb8996a, 0xb85a4a];
@@ -1759,72 +1726,6 @@ function drawProductIcon(ctx: Ctx, c1: string, c2: string, itemId: string): void
     disc(ctx, 8, 9, 4, c1);
     px(ctx, 6, 7, 4, 2, c2);
     px(ctx, 7, 12, 3, 1, c2);
-  }
-}
-
-function drawAnimal(ctx: Ctx, def: AnimalDef, frame: number): void {
-  px(ctx, 0, 0, 20, 16, 'rgba(0,0,0,0)');
-  if (!def.shape && def.art) {
-    drawCreature(ctx, def, frame);
-    return;
-  }
-  const [body, body2, accent] = def.colors;
-  const legOffset = frame === 0 ? 0 : 1;
-  switch (def.id) {
-    case 'chicken':
-      px(ctx, 6, 5, 8, 7, body);
-      px(ctx, 5, 7, 2, 4, body2);
-      px(ctx, 12, 4, 4, 5, body);
-      px(ctx, 13, 2, 2, 2, '#d83a3a');
-      px(ctx, 12, 4, 1, 1, '#3a2a1a');
-      px(ctx, 15, 6, 2, 1, '#e8a23a');
-      px(ctx, 9, 11, 1, 3, '#e8a23a');
-      px(ctx, 12, 11 + legOffset, 1, 3 - legOffset, '#e8a23a');
-      px(ctx, 7, 8, 1, 1, '#f8f8f0');
-      break;
-    case 'duck':
-      px(ctx, 5, 6, 9, 6, body);
-      px(ctx, 4, 8, 2, 3, body2);
-      px(ctx, 12, 3, 4, 5, '#3f7d5a');
-      px(ctx, 12, 3, 4, 2, '#2f6a4a');
-      px(ctx, 15, 6, 2, 1, '#e8b83a');
-      px(ctx, 13, 4, 1, 1, '#f8f8f0');
-      px(ctx, 8, 11, 1, 2, '#e8a23a');
-      px(ctx, 11, 11 + legOffset, 1, 2 - legOffset, '#e8a23a');
-      break;
-    case 'cow':
-      px(ctx, 4, 5, 12, 7, body);
-      px(ctx, 6, 6, 3, 3, body2);
-      px(ctx, 11, 8, 3, 2, body2);
-      px(ctx, 3, 4, 4, 4, body);
-      px(ctx, 2, 6, 2, 3, accent);
-      px(ctx, 3, 3, 1, 2, '#e8e0c8');
-      px(ctx, 5, 2, 1, 2, '#e8e0c8');
-      px(ctx, 2, 6, 1, 1, '#3a2a1a');
-      px(ctx, 6, 11, 2, 4, body2);
-      px(ctx, 11, 11 + legOffset, 2, 4 - legOffset, body2);
-      break;
-    case 'sheep':
-      disc(ctx, 8, 8, 5, body);
-      disc(ctx, 5, 7, 3, body);
-      disc(ctx, 11, 7, 3, body);
-      px(ctx, 3, 7, 3, 4, accent);
-      px(ctx, 3, 8, 1, 1, '#f8f8f0');
-      px(ctx, 5, 12, 1, 3, accent);
-      px(ctx, 10, 12 + legOffset, 1, 3 - legOffset, accent);
-      px(ctx, 6, 6, 1, 1, '#f8f8f0');
-      break;
-    case 'pig':
-      px(ctx, 4, 6, 12, 6, body);
-      px(ctx, 3, 5, 3, 3, body2);
-      px(ctx, 2, 7, 2, 2, accent);
-      px(ctx, 3, 7, 1, 1, '#8a4040');
-      px(ctx, 5, 4, 2, 2, body2);
-      px(ctx, 12, 4, 2, 2, body2);
-      px(ctx, 6, 12, 2, 3, body2);
-      px(ctx, 11, 12 + legOffset, 2, 3 - legOffset, body2);
-      px(ctx, 5, 7, 1, 1, '#8a4040');
-      break;
   }
 }
 
@@ -2398,26 +2299,32 @@ function drawFence(ctx: Ctx): void {
   px(ctx, 12, 1, 1, 13, '#ffffff');
   px(ctx, 12, 1, 3, 1, '#fffdf6');
   px(ctx, 14, 1, 1, 13, '#dcc69c');
+  // A third picket in the middle so a run of tiles reads as a fence,
+  // not two posts floating on rails.
+  px(ctx, 7, 1, 3, 13, '#f7ecd2');
+  px(ctx, 7, 1, 1, 13, '#ffffff');
+  px(ctx, 7, 1, 3, 1, '#fffdf6');
+  px(ctx, 9, 1, 1, 13, '#dcc69c');
   px(ctx, 1, 14, 14, 1, 'rgba(0,0,0,0.18)');
 }
 
 /** An upright rail piece, used for the left and right edges of a field fence. */
 function drawFenceVertical(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 16, 'rgba(0,0,0,0)');
-  px(ctx, 5, 0, 2, 16, '#fffaf0');
-  px(ctx, 9, 0, 2, 16, '#fdf3dc');
-  px(ctx, 4, 0, 1, 16, '#ffffff');
-  px(ctx, 8, 0, 1, 16, '#e3d3ae');
-  px(ctx, 10, 0, 1, 16, '#dcc69c');
-  px(ctx, 2, 1, 12, 3, '#f7ecd2');
-  px(ctx, 2, 1, 1, 3, '#ffffff');
-  px(ctx, 2, 1, 12, 1, '#fffdf6');
-  px(ctx, 13, 1, 1, 3, '#dcc69c');
-  px(ctx, 2, 12, 12, 3, '#f7ecd2');
-  px(ctx, 2, 12, 1, 3, '#ffffff');
-  px(ctx, 2, 12, 12, 1, '#fffdf6');
-  px(ctx, 13, 12, 1, 3, '#dcc69c');
-  px(ctx, 3, 15, 11, 1, 'rgba(0,0,0,0.18)');
+  // Rails first (they sit behind the pickets), then three upright
+  // pickets running the full height. The old version drew the rails
+  // as tall bars too, which stacked into a ladder pattern.
+  px(ctx, 0, 4, 16, 2, '#e8dcc0');
+  px(ctx, 0, 11, 16, 2, '#e8dcc0');
+  px(ctx, 0, 5, 16, 1, '#d3bf98');
+  px(ctx, 0, 12, 16, 1, '#d3bf98');
+  for (const x of [1, 7, 13]) {
+    px(ctx, x, 2, 3, 13, '#f7ecd2');
+    px(ctx, x, 2, 1, 13, '#ffffff');
+    px(ctx, x + 2, 2, 1, 13, '#dcc69c');
+    px(ctx, x + 1, 1, 1, 1, '#fffdf6');
+  }
+  px(ctx, 1, 15, 14, 1, 'rgba(0,0,0,0.18)');
 }
 
 /**
@@ -2428,9 +2335,12 @@ function drawGatePost(ctx: Ctx): void {
   px(ctx, 0, 0, 12, 20, 'rgba(0,0,0,0)');
   px(ctx, 4, 4, 4, 15, '#8a5a34');
   px(ctx, 4, 4, 1, 15, '#bb8c58');
-  px(ctx, 1, 0, 10, 3, '#c97f4a');
-  px(ctx, 1, 0, 10, 1, '#e8a86a');
-  px(ctx, 1, 2, 10, 1, '#8a5a34');
+  // A modest cap the same width family as the post, with a ball knob,
+  // instead of a wide orange slab floating above a thin post.
+  px(ctx, 2, 2, 8, 2, '#8a5a34');
+  px(ctx, 2, 2, 8, 1, '#c98d54');
+  px(ctx, 5, 0, 2, 2, '#a8743f');
+  px(ctx, 2, 4, 8, 1, '#5f3d20');
   px(ctx, 4, 19, 4, 1, 'rgba(0,0,0,0.22)');
 }
 
@@ -2679,7 +2589,9 @@ export function generateTextures(scene: Phaser.Scene): void {
   // ---- animals
   for (const animal of Object.values(ANIMALS)) {
     for (let f = 0; f < 2; f++) {
-      makeTexture(scene, `animal_${animal.id}_${f}`, 20, 16, (ctx) => drawAnimal(ctx, animal, f));
+      makeTexture(scene, `animal_${animal.id}_${f}`, ANIMAL_SPRITE_W, ANIMAL_SPRITE_H, (ctx) =>
+        drawAnimalSprite(ctx, animal, f)
+      );
     }
   }
 

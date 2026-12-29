@@ -597,6 +597,44 @@ export interface NeighbourFarmDef {
   tints: string[];
 }
 
+/** One bed in a neighbour's garden, as the save keeps it. */
+export interface NeighbourBedSave {
+  index: number;
+  watered: boolean;
+  picked: boolean;
+}
+
+/** A neighbour's garden for one day: what was watered, picked and caught. */
+export interface NeighbourGardenSave {
+  day: number;
+  fishCaught: number;
+  beds: NeighbourBedSave[];
+  /** True once the neighbour's animals have been petted today. */
+  pettedToday?: boolean;
+}
+
+/** One bed, ready to draw on the neighbour's farm. */
+export interface NeighbourBedState {
+  index: number;
+  /** Tile position on the neighbour's map. */
+  x: number;
+  y: number;
+  cropId: string;
+  planted: boolean;
+  ripe: boolean;
+  watered: boolean;
+  picked: boolean;
+}
+
+/** Everything the walkable neighbour farm needs to draw itself. */
+export interface NeighbourGardenState {
+  day: number;
+  beds: NeighbourBedState[];
+  fishLeft: number;
+  fishCaught: number;
+  visited: boolean;
+}
+
 /** Remembers the last in-game day you said hello to a neighbour. */
 export interface NeighbourVisitSave {
   id: string;
@@ -945,6 +983,8 @@ export interface SaveData {
   legacy: LegacySave;
   /** Hello days recorded for the three neighbour farms. */
   neighbourVisits: NeighbourVisitSave[];
+  /** Today's garden on each neighbour farm, keyed by farm id. */
+  neighbourGardens: Record<string, NeighbourGardenSave>;
   /** The roaming event for today, with the tasks already claimed. */
   worldEvents: WorldEventSave;
   /** Standing orders: what the town is buying today and this week. */

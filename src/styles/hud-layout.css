@@ -1,0 +1,805 @@
+/* ==================================================================
+   HUD LAYOUT — the single source of truth for the in-game overlay.
+   ------------------------------------------------------------------
+   Why this file exists: main.css grew six HUD layers over time and
+   they disagreed with each other, so the bar wrapped, floated narrow
+   and ate the top of the farm. This file is imported last and owns
+   the HUD layout outright: every rule below sets both the look and
+   the geometry, so nothing depends on which old layer wins.
+
+   Structure it lays out (see ui/gameUI.ts → mount()):
+     .hud-top
+       .hud-cluster.farm-stats   coins · date · clock · weather
+       .hud-cluster.level-cluster farmer level · xp · energy
+       .hud-cluster.hud-buttons  8 nav buttons + Sleep
+     .save-status                small tab under the bar
+     .build-banner               placement banner
+     .hud-bottom
+       .selected-tool            current tool
+       .hotbar                   10 slots
+
+   Geometry is driven by two custom properties, so one breakpoint
+   changes every chip, button and slot together:
+     --hud-pad   outer padding of the bar
+     --hud-unit  base height of a chip / nav button
+   ================================================================== */
+
+:root {
+  --hud-pad: 10px;
+  --hud-unit: 34px;
+  --hud-radius: 12px;
+  --hud-cream: linear-gradient(180deg, #fff8e6, #f7e7bd);
+  --hud-trim: rgba(122, 82, 48, 0.7);
+  --hud-ink: #4a3319;
+  --hud-ink-soft: #a1864f;
+  --hud-slot: 46px;
+}
+
+/* ------------------------------------------------------------ top bar */
+
+.hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: calc(var(--hud-pad) + env(safe-area-inset-top, 0px))
+    calc(var(--hud-pad) + env(safe-area-inset-right, 0px)) var(--hud-pad)
+    calc(var(--hud-pad) + env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+
+/* every cluster is the same cream plate, so the bar reads as one strip */
+.hud-cluster {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 6px;
+  min-height: var(--hud-unit);
+  border: 2px solid var(--hud-trim);
+  border-radius: var(--hud-radius);
+  background: var(--hud-cream);
+  box-shadow:
+    0 3px 0 rgba(122, 82, 48, 0.28),
+    0 10px 20px rgba(20, 30, 10, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: var(--hud-ink);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ------------------------------------------------- coins · date · time */
+
+.hud-cluster.farm-stats {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  padding: 3px 4px;
+  min-width: 0;
+}
+
+.hud-cluster.farm-stats .hud-chip,
+.hud-cluster.farm-stats .hud-chip.coins,
+.hud-cluster.farm-stats .hud-chip.coins:hover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 9px;
+  border: 0;
+  border-right: 1px solid rgba(122, 82, 48, 0.22);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.hud-cluster.farm-stats .hud-chip:last-child {
+  border-right: 0;
+  padding-right: 6px;
+}
+
+.hud-cluster.farm-stats .hud-chip .chip-label,
+.hud-cluster.farm-stats .hud-chip.coins .chip-label {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  color: var(--hud-ink-soft);
+  text-shadow: none;
+}
+
+.hud-cluster.farm-stats .hud-chip strong,
+.hud-cluster.farm-stats .hud-chip.coins strong {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--hud-ink);
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------- level · xp · energy */
+
+.hud-cluster.level-cluster {
+  flex: 1 1 150px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  max-width: 240px;
+  min-width: 120px;
+  padding: 4px 10px;
+  align-items: stretch;
+}
+
+.level-cluster .level-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.level-cluster .level-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--hud-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.level-cluster .level-bar {
+  height: 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(122, 82, 48, 0.22);
+  box-shadow: inset 0 1px 2px rgba(80, 55, 25, 0.28);
+  overflow: hidden;
+}
+
+.level-cluster .level-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7fb34f, #d8b75a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* energy: label, slim bar and count share one compact row */
+.level-cluster .energy-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--hud-ink);
+  white-space: nowrap;
+}
+
+.level-cluster .energy-chip .energy-label {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hud-ink-soft);
+}
+
+.level-cluster .energy-chip .energy-bar {
+  flex: 1 1 auto;
+  min-width: 24px;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(122, 82, 48, 0.22);
+  overflow: hidden;
+}
+
+.level-cluster .energy-chip .energy-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6fa957, #a8d06b);
+}
+
+.level-cluster .energy-chip.low .energy-fill,
+.level-cluster .energy-chip.empty .energy-fill {
+  background: linear-gradient(90deg, #c45742, #e08a5a);
+}
+
+/* the "next unlock" teaser stays, but as one compact line: name, bar, count */
+.level-cluster .next-unlock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--hud-ink-soft);
+  white-space: nowrap;
+}
+
+.level-cluster .next-unlock .next-unlock-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  color: var(--hud-ink-soft);
+}
+
+.level-cluster .next-unlock .next-unlock-bar {
+  flex: 1 1 auto;
+  min-width: 18px;
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(122, 82, 48, 0.2);
+  overflow: hidden;
+}
+
+.level-cluster .next-unlock .next-unlock-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d8b75a, #f6d98a);
+}
+
+.level-cluster .next-unlock strong {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: var(--hud-ink);
+}
+
+/* ---------------------------------------------------------- nav buttons */
+
+.hud-cluster.hud-buttons {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+/* one button size for all of them, so labels and badges line up */
+.hud-buttons > .hud-btn,
+.hud-buttons > .btn,
+.hud-buttons .nav-more-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-height: calc(var(--hud-unit) - 8px);
+  padding: 0 10px;
+  border: 2px solid rgba(122, 82, 48, 0.55);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #e9d5a8 0%, #cfb27a 100%);
+  color: var(--hud-ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 2px 0 rgba(122, 82, 48, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  transform: none;
+}
+
+.hud-buttons > .hud-btn:hover:not(:disabled),
+.hud-buttons > .btn:hover:not(:disabled),
+.hud-buttons .nav-more-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f4e3b8 0%, #dcc08a 100%);
+  filter: none;
+  transform: none;
+}
+
+.hud-buttons > .hud-btn:active:not(:disabled),
+.hud-buttons > .btn:active:not(:disabled),
+.hud-buttons .nav-more-button:active:not(:disabled) {
+  box-shadow:
+    inset 0 2px 4px rgba(122, 82, 48, 0.35),
+    0 0 0 rgba(0, 0, 0, 0);
+  transform: none;
+}
+
+.hud-buttons > .hud-btn:focus-visible,
+.hud-buttons > .btn:focus-visible,
+.hud-buttons .nav-more-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.hud-btn .hud-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A tiny chevron on More, so it reads as "opens a list". It is pure
+   decoration and drops out on tight rows, where the name needs the room. */
+.hud-buttons .nav-more-button::after {
+  content: '';
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  margin-left: 1px;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.6;
+}
+
+.hud-buttons .nav-more-button.has-badge::after {
+  display: none;
+}
+
+/* the shortcut cap is decoration: it shrinks away before a name is cut */
+.hud-buttons .hud-btn .keycap {
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: #7d6231;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+}
+
+/* Sleep is the one action that ends the day: give it the gold plate */
+.hud-buttons > .btn.primary {
+  border-color: #7a5312;
+  background: linear-gradient(180deg, #f7d97a 0%, #d8a43e 100%);
+  color: #3b2a07;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 0 rgba(122, 83, 18, 0.45);
+}
+
+.hud-buttons > .btn.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe79a 0%, #e4b455 100%);
+}
+
+/* badges ride the top-right corner of their button, never the label */
+.hud-buttons .reminder-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  margin: 0;
+}
+
+.hud-buttons .nav-more {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+
+/* ------------------------------------------------------- save + banner */
+
+.save-status {
+  position: absolute;
+  top: calc(
+    var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-unit) + 10px
+  );
+  left: calc(var(--hud-pad) + env(safe-area-inset-left, 0px) + 8px);
+  margin: 0;
+  padding: 3px 9px 4px;
+  border: 2px solid rgba(122, 82, 48, 0.4);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, #f7e7bd, #fdf3d6);
+  color: #7d6231;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+  box-shadow: 0 4px 10px rgba(20, 30, 10, 0.16);
+  pointer-events: none;
+  max-width: 45vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.build-banner {
+  position: absolute;
+  top: calc(var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-unit) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(560px, 92vw);
+}
+
+/* ------------------------------------------------------------- hotbar */
+
+.hud-bottom {
+  position: absolute;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 100vw;
+  padding: 0 6px;
+  pointer-events: none;
+}
+
+.selected-tool {
+  padding: 3px 10px;
+  border: 2px solid rgba(122, 82, 48, 0.45);
+  border-radius: 999px;
+  background: var(--hud-cream);
+  color: var(--hud-ink);
+  font-size: 9.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 0 rgba(122, 82, 48, 0.25);
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.selected-tool .chip-label {
+  color: var(--hud-ink-soft);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.hotbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid var(--hud-trim);
+  border-radius: var(--hud-radius);
+  background: var(--hud-cream);
+  box-shadow:
+    0 3px 0 rgba(122, 82, 48, 0.28),
+    0 10px 20px rgba(20, 30, 10, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  pointer-events: auto;
+}
+
+.hotbar-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--hud-slot);
+  height: var(--hud-slot);
+  padding: 0;
+  border: 2px solid rgba(122, 82, 48, 0.35);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #fdf5e0, #efe0bb);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  overflow: hidden;
+  transform: none;
+}
+
+.hotbar-slot img {
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.hotbar-slot .slot-key {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(122, 82, 48, 0.7);
+  pointer-events: none;
+}
+
+.hotbar-slot .slot-qty {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hud-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+.hotbar-slot:hover {
+  border-color: rgba(122, 82, 48, 0.65);
+  filter: brightness(1.03);
+}
+
+.hotbar-slot.active {
+  border-color: #7a5312;
+  background: linear-gradient(180deg, #ffe9a8, #f0cd76);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 2px rgba(224, 178, 84, 0.55);
+}
+
+.hotbar-slot.empty {
+  background: rgba(255, 248, 230, 0.55);
+  border-style: dashed;
+  border-color: rgba(122, 82, 48, 0.25);
+  box-shadow: none;
+}
+
+/* --------------------------------------------------------- breakpoints */
+
+/* Tablet: the nav drops to its own full-width row, so eight buttons
+   share the width evenly instead of squeezing the chips. */
+@media (max-width: 1100px) {
+  :root {
+    --hud-pad: 8px;
+    --hud-unit: 32px;
+    --hud-slot: 42px;
+  }
+
+  .hud-top {
+    gap: 6px;
+  }
+
+  .hud-cluster.farm-stats {
+    flex: 1 1 auto;
+  }
+
+  .hud-cluster.level-cluster {
+    flex: 0 1 200px;
+    max-width: 200px;
+  }
+
+  .hud-cluster.hud-buttons {
+    flex: 1 1 100%;
+    order: 4;
+    justify-content: stretch;
+    gap: 4px;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hud-buttons .nav-more-button {
+    flex: 1 1 0;
+    width: 100%;
+    padding: 0 4px;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn {
+    padding: 0 4px;
+    font-size: 10px;
+  }
+
+  /* the shortcut cap is the first thing to give way */
+  .hud-buttons .hud-btn .keycap {
+    display: none;
+  }
+
+  .hud-buttons .nav-more-button::after {
+    display: none;
+  }
+
+  .save-status {
+    top: auto;
+    bottom: calc(var(--hud-slot) + 34px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    border-top: 2px solid rgba(122, 82, 48, 0.4);
+    border-radius: 999px;
+  }
+
+  .build-banner {
+    top: calc(var(--hud-pad) + env(safe-area-inset-top, 0px) + 84px);
+  }
+}
+
+/* Phone: tighter still, and the weather chip steps aside — the date and
+   time already carry the day. */
+@media (max-width: 760px) {
+  :root {
+    --hud-pad: 6px;
+    --hud-unit: 30px;
+    --hud-slot: 38px;
+    --hud-radius: 10px;
+  }
+
+  .hud-top {
+    gap: 5px;
+  }
+
+  .hud-cluster {
+    padding: 3px 5px;
+    box-shadow:
+      0 2px 0 rgba(122, 82, 48, 0.26),
+      0 6px 14px rgba(20, 30, 10, 0.18);
+  }
+
+  .hud-cluster.farm-stats .hud-chip {
+    padding: 1px 7px;
+  }
+
+  .hud-cluster.farm-stats .hud-chip .chip-label {
+    font-size: 7.5px;
+  }
+
+  .hud-cluster.farm-stats .hud-chip strong {
+    font-size: 12px;
+  }
+
+  .hud-cluster.level-cluster {
+    flex: 0 1 150px;
+    min-width: 104px;
+    padding: 3px 8px;
+  }
+
+  .level-cluster .level-label {
+    font-size: 9px;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more-button {
+    min-height: calc(var(--hud-unit) - 8px);
+    font-size: 9.5px;
+    border-radius: 8px;
+  }
+
+  .hotbar {
+    gap: 3px;
+    padding: 3px;
+  }
+
+  .hotbar-slot {
+    border-radius: 8px;
+  }
+}
+
+/* Small phone: drop the weather chip and the level word, so the bar keeps
+   one row and nothing overlaps the farm. */
+@media (max-width: 520px) {
+  :root {
+    --hud-slot: 34px;
+  }
+
+  .hud-cluster.farm-stats .hud-chip.weather {
+    display: none;
+  }
+
+  .hud-cluster.farm-stats .hud-chip {
+    padding: 1px 6px;
+  }
+
+  .hud-cluster.level-cluster {
+    flex: 0 1 118px;
+    min-width: 96px;
+  }
+
+  .level-cluster .level-top {
+    display: none;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more-button {
+    font-size: 9px;
+    padding: 0 2px;
+    border-width: 1.5px;
+  }
+
+  .hotbar-slot .slot-key {
+    display: none;
+  }
+
+  .selected-tool {
+    font-size: 9px;
+  }
+}
+
+/* Very narrow phone: eight full names cannot share one row, so the nav
+   takes two even rows instead of clipping every label to three letters. */
+@media (max-width: 430px) {
+  .hud-cluster.hud-buttons {
+    flex-wrap: wrap;
+    justify-content: stretch;
+    gap: 4px;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more {
+    flex: 1 1 calc(25% - 4px);
+    min-width: 0;
+  }
+
+  .hud-buttons .nav-more-button {
+    flex: 1 1 auto;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more-button {
+    font-size: 9.5px;
+    padding: 0 2px;
+    letter-spacing: 0;
+  }
+
+  /* Sleep spans the row it lands on, so it stays an obvious full-day action */
+  .hud-buttons > .btn.primary {
+    flex: 1 1 100%;
+  }
+
+  .hud-btn .hud-btn-label {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .level-cluster .next-unlock .next-unlock-label {
+    display: none;
+  }
+}
+
+/* Short screens (landscape phones, small laptops): shrink the whole HUD
+   so the farm keeps the vertical space. */
+@media (max-height: 620px) {
+  :root {
+    --hud-pad: 5px;
+    --hud-unit: 28px;
+    --hud-slot: 34px;
+  }
+
+  .hud-bottom {
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 3px;
+  }
+
+  .selected-tool {
+    display: none;
+  }
+}
+
+@media (max-height: 460px) {
+  :root {
+    --hud-slot: 30px;
+  }
+
+  .hud-cluster.level-cluster {
+    display: none;
+  }
+}

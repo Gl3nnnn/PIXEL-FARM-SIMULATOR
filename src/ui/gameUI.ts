@@ -49,6 +49,8 @@ export interface GameUIHandlers {
   actionButton(): void;
   /** Replaces the farm with a fresh save, after a legacy restart. */
   legacyRestart(data: SaveData): void;
+  /** Walks the player onto a neighbour's farm. */
+  visitNeighbour?(id: string): void;
   panelClosed?(): void;
 }
 
@@ -114,6 +116,8 @@ export class GameUI {
   private toastStack!: HTMLElement;
   private tutorialCard!: HTMLElement;
   private panelLayer!: HTMLElement;
+  private panelShell!: HTMLElement;
+  private panelReturnFocus: HTMLElement | null = null;
   private panelContent!: HTMLElement;
   private panelTitle!: HTMLElement;
   private panelSubtitle!: HTMLElement;
@@ -214,7 +218,8 @@ export class GameUI {
       setPanelRefresh: (fn) => {
         this.panelRefresh = fn;
       },
-      legacyRestart: (data) => this.handlers.legacyRestart(data)
+      legacyRestart: (data) => this.handlers.legacyRestart(data),
+      visitNeighbour: (id) => this.handlers.visitNeighbour?.(id)
     };
   }
 
@@ -303,15 +308,22 @@ export class GameUI {
       const item = el('button', 'nav-more-item');
       item.type = 'button';
       item.setAttribute('role', 'menuitem');
+      // Spoken name is the plain label: the badge and shortcut letter are decoration.
+      item.setAttribute('aria-label', key ? `${label} (${key})` : label);
       const labelWrap = el('span', 'nav-more-label');
       labelWrap.appendChild(el('span', undefined, label));
       if (badge) {
         const count = el('span', 'nav-more-count hidden');
+        count.setAttribute('aria-hidden', 'true');
         labelWrap.appendChild(count);
         this.moreItemBadges[badge] = count;
       }
       item.appendChild(labelWrap);
-      if (key) item.appendChild(el('span', 'keycap', key));
+      if (key) {
+        const cap = el('span', 'keycap', key);
+        cap.setAttribute('aria-hidden', 'true');
+        item.appendChild(cap);
+      }
       item.addEventListener('click', () => {
         audio.play('click');
         this.closeMoreMenu();
@@ -349,7 +361,11 @@ export class GameUI {
     const pauseItem = el('button', 'nav-more-item');
     pauseItem.type = 'button';
     pauseItem.setAttribute('role', 'menuitem');
-    pauseItem.append(el('span', undefined, 'Pause menu'), el('span', 'keycap', 'Esc'));
+    // Spoken name is the plain label: the shortcut cap is decoration.
+    pauseItem.setAttribute('aria-label', 'Pause menu (Esc)');
+    const pauseCap = el('span', 'keycap', 'Esc');
+    pauseCap.setAttribute('aria-hidden', 'true');
+    pauseItem.append(el('span', undefined, 'Pause menu'), pauseCap);
     pauseItem.addEventListener('click', () => {
       audio.play('click');
       this.closeMoreMenu();
@@ -391,6 +407,8 @@ export class GameUI {
     this.hud.appendChild(bottom);
 
     this.toastStack = el('div', 'toast-stack');
+    this.toastStack.setAttribute('role', 'status');
+    this.toastStack.setAttribute('aria-live', 'polite');
     this.hud.appendChild(this.toastStack);
 
     this.tutorialCard = el('div', 'tutorial-card hidden');
@@ -434,9 +452,15 @@ export class GameUI {
 
     this.panelLayer = el('div', 'panel-layer hidden');
     const panel = el('div', 'panel');
+    this.panelShell = panel;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-labelledby', 'panel-dialog-title');
+    panel.tabIndex = -1;
     const panelTop = el('div', 'panel-topbar');
     const heading = el('div', 'panel-topbar-text');
     this.panelTitle = el('h2', 'panel-tab-title');
+    this.panelTitle.id = 'panel-dialog-title';
     this.panelSubtitle = el('p', 'panel-subtitle');
     heading.append(this.panelTitle, this.panelSubtitle);
     const closeBtn = button('✕', {
@@ -529,6 +553,7 @@ export class GameUI {
     if (!message) return;
     const node = el('div', `toast ${kind}`);
     node.textContent = message;
+    if (kind === 'error') node.setAttribute('role', 'alert');
     this.toastStack.appendChild(node);
     window.setTimeout(() => {
       node.classList.add('leaving');
@@ -1288,19 +1313,37 @@ export class GameUI {
     this.panelSubtitle.textContent = meta?.subtitle ?? '';
     this.panelContent.innerHTML = '';
     builder(this.ctx, this.panelContent);
+    if (this.panelLayer.classList.contains('hidden')) {
+      const active = document.activeElement;
+      this.panelReturnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
     this.panelLayer.classList.remove('hidden');
+    this.focusPanel();
     this.setPaused(true);
     audio.play('click');
   }
 
+  /** Moves keyboard focus into the open panel so screen readers and Tab start inside it. */
+  private focusPanel(): void {
+    const first = this.panelShell.querySelector<HTMLElement>(
+      'button:not([disabled]), [href], input, select, textarea'
+    );
+    (first ?? this.panelShell).focus();
+  }
+
   closePanel(): void {
     this.closeMoreMenu();
+    const wasOpen = !this.panelLayer.classList.contains('hidden');
     this.panelLayer.classList.add('hidden');
     this.panelContent.innerHTML = '';
     this.panelRefresh = null;
     this.currentPanel = null;
     if (!this.pauseOpen) this.setPaused(false);
     this.handlers.panelClosed?.();
+    if (wasOpen && this.panelReturnFocus && document.contains(this.panelReturnFocus)) {
+      this.panelReturnFocus.focus();
+    }
+    this.panelReturnFocus = null;
   }
 
   private toggleMoreMenu(): void {
@@ -1317,6 +1360,11 @@ export class GameUI {
 
   private setPaused(paused: boolean): void {
     this.state.paused = paused || this.pauseOpen || this.currentPanel !== null;
+  }
+
+  /** Redraws the HUD after returning from somewhere else. */
+  notifyBack(): void {
+    this.refresh();
   }
 
   private refresh(): void {
@@ -1674,6 +1722,12 @@ export class GameUI {
     window.addEventListener('keydown', this.onKeyDown);
     this.unsubs.push(() => window.removeEventListener('keydown', this.onKeyDown));
 
+    const onFailure = (event: Event): void => {
+      this.toast((event as CustomEvent<string>).detail, 'error');
+    };
+    window.addEventListener('pfs:failure', onFailure);
+    this.unsubs.push(() => window.removeEventListener('pfs:failure', onFailure));
+
     const closeMoreOnOutside = (event: PointerEvent): void => {
       if (!this.navMoreMenu.classList.contains('hidden') && !this.navMore.contains(event.target as Node)) {
         this.closeMoreMenu();
@@ -1684,6 +1738,8 @@ export class GameUI {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    // While visiting a neighbour, their farm owns the keyboard: Escape leaves.
+    if (document.body.classList.contains('visiting-neighbour')) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
       return;

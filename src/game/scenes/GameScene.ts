@@ -24,7 +24,6 @@ import {
   FLOWERS,
   MINE_NODES,
   fenceRing,
-  isBlockedBase,
   isFenceTile,
   isMineNodeTile,
   isObstacleTile,
@@ -37,6 +36,7 @@ import {
 } from '../../systems/world';
 import { GameUI } from '../../ui/gameUI';
 import { applyAppearance } from '../textures';
+import { animalScale } from '../animalArt';
 import type { DaySummary, Facing, SaveData, Season } from '../../types';
 
 interface AnimalView {
@@ -62,6 +62,8 @@ interface NpcView {
   homeY: number;
   tx: number;
   ty: number;
+  /** Tile-by-tile route to tx/ty, found with the same pathfinding the player uses. */
+  path: Array<{ x: number; y: number }>;
   waitUntil: number;
   greeted: boolean;
   facing: 'left' | 'right';
@@ -123,6 +125,10 @@ export class GameScene extends Phaser.Scene {
   private mineViews = new Map<string, MineView>();
   private blockedBuildings = new Set<string>();
   private lastNpcCheck = 0;
+  /** Tile the hover drawing was last built for, so a still pointer costs nothing. */
+  private lastHoverKey = '';
+  /** Last moment the animal bubbles and shadows were repositioned. */
+  private lastBubbleSync = 0;
   private fireflies: Phaser.GameObjects.Image[] = [];
   private butterflies: Array<{ image: Phaser.GameObjects.Image; variant: number }> = [];
   private birds: Phaser.GameObjects.Image[] = [];
@@ -207,6 +213,8 @@ export class GameScene extends Phaser.Scene {
     this.mineViews.clear();
     this.blockedBuildings.clear();
     this.lastNpcCheck = 0;
+    this.lastHoverKey = '';
+    this.lastBubbleSync = 0;
 
     this.buildGround();
     this.lastGroundSeason = this.state.data.season;
@@ -240,9 +248,15 @@ export class GameScene extends Phaser.Scene {
     const save = (): void => {
       void this.saveGame();
     };
+    // Phones do not always fire pagehide when you switch apps, so watch visibility too.
+    const saveIfHidden = (): void => {
+      if (document.visibilityState === 'hidden') void this.saveGame();
+    };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.unsubs.push(() => window.removeEventListener('pagehide', save));
+    this.unsubs.push(() => document.removeEventListener('visibilitychange', saveIfHidden));
     window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', saveIfHidden);
 
     void this.saveGame(true);
   }
@@ -260,6 +274,7 @@ export class GameScene extends Phaser.Scene {
       warpHome: () => this.warpHome(),
       actionButton: () => this.useNearby(),
       legacyRestart: (data) => this.startLegacyFarm(data),
+      visitNeighbour: (id) => this.visitNeighbour(id),
       panelClosed: () => this.resumeNpcWalks()
     });
     this.ui.mount();
@@ -931,16 +946,18 @@ export class GameScene extends Phaser.Scene {
       if (!locked) continue;
       const label = this.add
         .text(plot.x * TILE + (plot.w * TILE) / 2, plot.y * TILE + (plot.h * TILE) / 2, `${plot.name}\n${plot.cost} coins`, {
-          fontFamily: '"Segoe UI", system-ui, sans-serif',
-          fontSize: '13px',
-          color: '#3d4a2f',
-          backgroundColor: '#fffdf2',
-          padding: { x: 9, y: 6 },
-          align: 'center'
+          fontFamily: '"Fredoka Variable", "Trebuchet MS", sans-serif',
+          fontSize: '14px',
+          color: '#4a3319',
+          backgroundColor: '#fff8e6',
+          padding: { x: 11, y: 7 },
+          align: 'center',
+          lineSpacing: 2
         })
         .setOrigin(0.5)
         .setDepth(700)
-        .setAlpha(0.9);
+        .setAlpha(0.96)
+        .setShadow(0, 2, 'rgba(74, 51, 25, 0.45)', 3, true, true);
       this.plotDecor.push(label);
     }
   }
@@ -1038,6 +1055,7 @@ export class GameScene extends Phaser.Scene {
         homeY: py,
         tx: px,
         ty: py,
+        path: [],
         // Greet the morning already on the move, instead of standing still.
         waitUntil: 0,
         greeted: false,
@@ -1064,7 +1082,9 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Villagers stroll the yard and the lanes in front of the fields. They stop
-   * the moment you greet them, and stay put to chat.
+   * the moment you greet them, and stay put to chat. Every stroll follows a
+   * real route around fences, buildings, trees and water - never a straight
+   * line through them.
    */
   private updateNpcWander(delta: number): void {
     if (this.state.paused || this.sleeping) return;
@@ -1073,28 +1093,60 @@ export class GameScene extends Phaser.Scene {
     this.npcViews.forEach((view) => {
       if (!view.sprite.visible) return;
       if (!view.greeted) {
-        const dx = view.tx - view.sprite.x;
-        const dy = view.ty - view.sprite.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 2) {
-          const step = Math.min(dist, 64 * dt);
-          view.sprite.x += (dx / dist) * step;
-          view.sprite.y += (dy / dist) * step;
-          if (Math.abs(dx) > 0.5) view.facing = dx < 0 ? 'left' : 'right';
-          view.sprite.setFlipX(view.facing === 'left');
-        } else if (now >= view.waitUntil) {
-          // Pick a fresh spot on open ground around this villager's patch.
-          for (let tries = 0; tries < 12; tries++) {
-            const gx = view.homeX + Phaser.Math.Between(-4, 4) * TILE;
-            const gy = view.homeY + Phaser.Math.Between(-3, 3) * TILE;
-            const tile = worldToTile(gx, gy);
-            if (isBlockedBase(tile.x, tile.y) || isMineNodeTile(tile.x, tile.y)) continue;
-            if (isPlotInterior(tile.x, tile.y)) continue;
-            view.tx = gx;
-            view.ty = gy;
-            break;
+        if (view.path.length === 0 && now >= view.waitUntil) {
+          // Pick a fresh spot on open ground around this villager's patch,
+          // and only keep it if a real walk there exists.
+          const feet = worldToTile(view.sprite.x, view.sprite.y);
+          const origin = this.walkable(feet.x, feet.y)
+            ? feet
+            : this.nearestWalkable(feet.x, feet.y);
+          if (origin) {
+            for (let tries = 0; tries < 12; tries++) {
+              const gx = view.homeX + Phaser.Math.Between(-4, 4) * TILE;
+              const gy = view.homeY + Phaser.Math.Between(-3, 3) * TILE;
+              const tile = worldToTile(gx, gy);
+              if (!this.walkable(tile.x, tile.y)) continue;
+              if (isMineNodeTile(tile.x, tile.y)) continue;
+              if (isPlotInterior(tile.x, tile.y)) continue;
+              const route = this.findWalkPath(origin, tile);
+              const alreadyThere = origin.x === tile.x && origin.y === tile.y;
+              if (route.length === 0 && !alreadyThere) continue;
+              view.path = route;
+              view.tx = tile.x * TILE + TILE / 2;
+              view.ty = tile.y * TILE + TILE / 2;
+              break;
+            }
           }
           view.waitUntil = now + Phaser.Math.Between(1100, 3200);
+        }
+        const stepTile = view.path[0];
+        if (stepTile) {
+          const wx = stepTile.x * TILE + TILE / 2;
+          const wy = stepTile.y * TILE + TILE / 2;
+          const dx = wx - view.sprite.x;
+          const dy = wy - view.sprite.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= 3) {
+            view.path.shift();
+          } else {
+            const step = Math.min(dist, 64 * dt);
+            const startX = view.sprite.x;
+            const startY = view.sprite.y;
+            const nx = view.sprite.x + (dx / dist) * step;
+            const ny = view.sprite.y + (dy / dist) * step;
+            // Same foot collision as the player, one axis at a time, so a
+            // villager can never clip through a wall even mid-route.
+            if (!this.isFootBlocked(nx, view.sprite.y)) view.sprite.x = nx;
+            if (!this.isFootBlocked(view.sprite.x, ny)) view.sprite.y = ny;
+            if (Math.abs(dx) > 0.5) view.facing = dx < 0 ? 'left' : 'right';
+            view.sprite.setFlipX(view.facing === 'left');
+            if (Math.hypot(view.sprite.x - startX, view.sprite.y - startY) < 0.05) {
+              // Blocked somehow (a building appeared mid-walk): drop the
+              // route and pick a new one after a short pause.
+              view.path = [];
+              view.waitUntil = now + 1000;
+            }
+          }
         }
       }
       // A gentle bob, drawn cheaply, replaces the old wobbling tween.
@@ -1159,6 +1211,7 @@ export class GameScene extends Phaser.Scene {
     }
     // They stop walking and turn to face you while you talk.
     view.greeted = true;
+    view.path = [];
     view.tx = view.sprite.x;
     view.ty = view.sprite.y;
     view.facing = this.player.x < view.sprite.x ? 'left' : 'right';
@@ -1646,6 +1699,7 @@ export class GameScene extends Phaser.Scene {
     this.ghost.setTexture(`b_${b.id}`);
     this.ghost.setVisible(true);
     this.hoverGfx.clear();
+    this.lastHoverKey = '';
   }
 
   removeManagedBuilding(): void {
@@ -1678,6 +1732,7 @@ export class GameScene extends Phaser.Scene {
     this.ghost.setTexture(`b_${buildingId}`);
     this.ghost.setVisible(true);
     this.hoverGfx.clear();
+    this.lastHoverKey = '';
   }
 
   private previewTouchBuild(wx: number, wy: number): void {
@@ -1897,26 +1952,32 @@ export class GameScene extends Phaser.Scene {
     if (!this.cropLabel) {
       this.cropLabel = this.add
         .text(0, 0, '', {
-          fontFamily: 'Courier New, monospace',
-          fontSize: '11px',
+          fontFamily: '"Fredoka Variable", "Inter Variable", "Trebuchet MS", sans-serif',
+          fontSize: '12px',
           color: '#fff5d0',
           backgroundColor: '#1a2a1ae0',
-          padding: { x: 4, y: 2 }
+          padding: { x: 5, y: 3 }
         })
         .setOrigin(0.5, 1)
         .setDepth(860);
     }
-    this.cropLabel.setText(text).setPosition(x * TILE + TILE / 2, y * TILE - 4).setVisible(true);
+    // The texture is only rebuilt when the words really change, not every frame.
+    if (this.cropLabel.text !== text) this.cropLabel.setText(text);
+    this.cropLabel.setPosition(x * TILE + TILE / 2, y * TILE - 4).setVisible(true);
   }
 
   private updateHover(wx: number, wy: number): void {
-    const hoverTile = worldToTile(wx, wy);
-    this.updateCropLabel(hoverTile.x, hoverTile.y);
     const { x, y } = worldToTile(wx, wy);
+    const within = x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && this.state.isWithinInteraction(x, y);
+    const mature = x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && this.state.cropMature(x, y);
+    // Pointer held still on the same tile with the same state: the drawing is already right.
+    const key = `${x},${y},${within ? 1 : 0},${mature ? 1 : 0},${this.state.data.day}`;
+    if (key === this.lastHoverKey) return;
+    this.lastHoverKey = key;
+
+    this.updateCropLabel(x, y);
     this.hoverGfx.clear();
     if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-    const within = this.state.isWithinInteraction(x, y);
-    const mature = this.state.cropMature(x, y);
     const color = mature ? 0xffe082 : within ? 0xffffff : 0xff8a8a;
     this.hoverGfx.lineStyle(2, color, within || mature ? 0.9 : 0.5);
     this.hoverGfx.strokeRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
@@ -2021,10 +2082,11 @@ export class GameScene extends Phaser.Scene {
         .setScale(mature ? 1.25 : 0.9, mature ? 0.9 : 0.65)
         .setAlpha(0.34)
         .setDepth(animal.y - 1);
+      const speciesDef = ANIMALS[animal.species];
       const sprite = this.add
         .image(animal.x, animal.y, `animal_${animal.species}_0`)
         .setOrigin(0.5, 1)
-        .setScale(mature ? 2 : 1.4)
+        .setScale(speciesDef ? animalScale(speciesDef, mature) : mature ? 2 : 1.4)
         .setDepth(animal.y);
       sprite.setData('uid', animal.uid);
       this.tweens.add({
@@ -2134,6 +2196,57 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------------- neighbour visits
+
+  /**
+   * Walks the player onto a neighbour's farm. The farm itself is paused and
+   * hidden underneath, so the player returns to the exact spot they left.
+   */
+  private visitNeighbour(id: string): void {
+    const setup = this.state.neighbourVisitSetup(id);
+    if (!setup) {
+      this.ui.notify('There is no farm by that name.', 'error');
+      return;
+    }
+
+    this.ui.closePanel();
+    void this.saveGame();
+    this.state.paused = true;
+
+    this.scene.launch('NeighbourScene', {
+      def: setup.def,
+      season: setup.season,
+      garden: setup.garden,
+      onUsed: (index: number, action: 'water' | 'pick' | 'pet' | 'fish') => {
+        const result = this.state.useNeighbourSpot(id, index, action);
+        if (result.ok) void this.saveGame();
+        return result.message ?? '';
+      },
+      onTalk: () => {
+        const result = this.state.collectNeighbourGift(id);
+        if (result.ok) {
+          void this.saveGame();
+          return result.message ?? '';
+        }
+        return `${setup.def.farmer} smiles. "Good to see you on the road again."`;
+      },
+      onLeave: () => this.returnFromNeighbour(id)
+    });
+    this.scene.pause();
+  }
+
+  /** Comes back with the player exactly where they stood, and saves the visit. */
+  private returnFromNeighbour(id: string): void {
+    const view = this.state.neighbourFarms().find((entry) => entry.def.id === id);
+    this.scene.resume();
+    this.state.paused = false;
+    this.ui.notifyBack();
+    void this.saveGame();
+    if (view) {
+      this.ui.notify(`Back from ${view.def.farmName}. Everything you gathered is in your bag.`, 'success');
+    }
+  }
+
   private exitToMenu(): void {
     this.state.setPlayer(this.player.x, this.player.y, this.facing);
     void this.saveGame().finally(() => {
@@ -2196,9 +2309,9 @@ export class GameScene extends Phaser.Scene {
       overlayColor = 0xffb57a;
       overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 400) / 70) * 0.14);
     } else if (minute >= 470 && minute < 990) {
-      // Gentle warm grade at midday so the whole farm glows.
+      // Faint warm grade at midday, kept subtle so it never washes the farm out.
       overlayColor = 0xffe9b0;
-      overlayAlpha = Math.max(weatherDark, 0.045);
+      overlayAlpha = Math.max(weatherDark, 0.02);
     }
     if (minute >= 990 && minute < 1150) {
       overlayColor = 0xff8f4d;
@@ -2211,8 +2324,8 @@ export class GameScene extends Phaser.Scene {
     if (this.ambientOverlay) {
       const top = minute < 450 ? 0x2e5a8c : minute < 1020 ? 0x9fd8e8 : minute < 1150 ? 0x55608e : 0x07142e;
       const bottom = minute < 450 ? 0xffc98a : minute < 1020 ? 0xe8f5d8 : minute < 1150 ? 0xff9a62 : 0x122846;
-      const topAlpha = minute < 450 ? 0.18 : minute < 1020 ? 0.05 : minute < 1150 ? 0.16 : 0.36;
-      const bottomAlpha = minute < 450 ? 0.15 : minute < 1020 ? 0.04 : minute < 1150 ? 0.18 : 0.22;
+      const topAlpha = minute < 450 ? 0.18 : minute < 1020 ? 0.02 : minute < 1150 ? 0.16 : 0.36;
+      const bottomAlpha = minute < 450 ? 0.15 : minute < 1020 ? 0.015 : minute < 1150 ? 0.18 : 0.22;
       this.ambientOverlay.clear();
       this.ambientOverlay.fillGradientStyle(
         top,
@@ -2888,7 +3001,7 @@ export class GameScene extends Phaser.Scene {
         const walked = this.state.tickClock(delta);
         if (walked) this.sleep();
         this.updateLighting(delta);
-        this.updateAnimalBubbles();
+        this.updateAnimalBubbles(_time);
         this.updateHoverFromPointer();
         return;
       }
@@ -2939,11 +3052,14 @@ export class GameScene extends Phaser.Scene {
       this.ui.notify('It is getting late. Remember to sleep soon.', 'info');
     }
     this.updateLighting(delta);
-    this.updateAnimalBubbles();
+    this.updateAnimalBubbles(_time);
     this.updateHoverFromPointer();
   }
 
-  private updateAnimalBubbles(): void {
+  private updateAnimalBubbles(time: number): void {
+    // Animals stroll slowly, so their furniture only needs nudging a few times a second.
+    if (time - this.lastBubbleSync < 90) return;
+    this.lastBubbleSync = time;
     this.animalViews.forEach((view, uid) => {
       const animal = this.state.getAnimal(uid);
       if (!animal) return;

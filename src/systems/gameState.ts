@@ -62,6 +62,8 @@ import type {
   ChildSave,
   FestivalTier,
   MineNodeSave,
+  NeighbourFarmDef,
+  NeighbourGardenState,
   NpcSave,
   HousingId,
   LegacyEntrySave,
@@ -145,7 +147,7 @@ import {
   legacyUnlocked,
   restartWithLegacy
 } from './legacy';
-import { greetingGift, neighbourFarms, neighbourVisit } from './neighbours';
+import { greetingGift, gardenSave, neighbourFarms, neighbourGarden, neighbourVisit } from './neighbours';
 import {
   PLACES,
   explorePlace as runPlaceTrip,
@@ -329,6 +331,7 @@ export function createNewSave(): SaveData {
     seasonTrack: defaultSeasonTrack('spring', 1),
     legacy: defaultLegacy(),
     neighbourVisits: [],
+    neighbourGardens: {},
     lostItems: [],
     summitClaimed: [],
     evaluation: null,
@@ -4418,17 +4421,151 @@ export class GameState {
     const def = this.neighbourFarms().find((entry) => entry.def.id === id);
     if (!def) return { ok: false, message: 'There is no farm by that name.' };
     if (!def.canGreet) return { ok: false, message: `You already visited ${def.def.farmer} today.` };
-    const day = absoluteDay(this.data.season, this.data.year, this.data.day);
-    if (!Array.isArray(this.data.neighbourVisits)) this.data.neighbourVisits = [];
-    const existing = neighbourVisit(this.data, id);
-    if (existing) existing.lastVisitDay = day;
-    else this.data.neighbourVisits.push({ id, lastVisitDay: day });
+    this.markNeighbourVisit(id);
     const gift = greetingGift();
     this.data.coins += gift.coins;
     this.data.stats.coinsEarned += gift.coins;
     this.grantXp(gift.xp);
     this.emitChange();
     return { ok: true, message: `${def.def.farmer} waves you over. +${gift.coins} coins.` };
+  }
+
+  /** Records today's hello without paying the gift on its own. */
+  private markNeighbourVisit(id: string): void {
+    const day = absoluteDay(this.data.season, this.data.year, this.data.day);
+    if (!Array.isArray(this.data.neighbourVisits)) this.data.neighbourVisits = [];
+    const existing = neighbourVisit(this.data, id);
+    if (existing) existing.lastVisitDay = day;
+    else this.data.neighbourVisits.push({ id, lastVisitDay: day });
+  }
+
+  /**
+   * Everything needed to draw a neighbour's farm today: the layout, the beds,
+   * the pond and the gift waiting at the gate.
+   */
+  neighbourVisitSetup(id: string): {
+    def: NeighbourFarmDef;
+    season: Season;
+    garden: NeighbourGardenState;
+    /** Coins the first hello today is worth, 0 when already greeted. */
+    giftCoins: number;
+    giftXp: number;
+  } | null {
+    const view = this.neighbourFarms().find((entry) => entry.def.id === id);
+    if (!view) return null;
+    const day = absoluteDay(this.data.season, this.data.year, this.data.day);
+    const saved = this.data.neighbourGardens?.[id];
+    const garden = neighbourGarden(view.def, day, saved, Object.keys(CROPS));
+    const gift = greetingGift();
+    return {
+      def: view.def,
+      season: this.data.season,
+      garden,
+      giftCoins: view.canGreet ? gift.coins : 0,
+      giftXp: view.canGreet ? gift.xp : 0
+    };
+  }
+
+  /** Pays the once-a-day hello gift, if it is still waiting. */
+  collectNeighbourGift(id: string): ActionResult {
+    const view = this.neighbourFarms().find((entry) => entry.def.id === id);
+    if (!view) return { ok: false, message: 'There is no farm by that name.' };
+    if (!view.canGreet) {
+      return { ok: false, message: `${view.def.farmer} has already given you today's gift.` };
+    }
+    this.markNeighbourVisit(id);
+    const gift = greetingGift();
+    this.data.coins += gift.coins;
+    this.data.stats.coinsEarned += gift.coins;
+    this.grantXp(gift.xp);
+    this.emitChange();
+    return {
+      ok: true,
+      message: `${view.def.farmer} presses ${gift.coins} coins into your hand. "For the walk over."`
+    };
+  }
+
+  /**
+   * Uses one thing on a neighbour's farm: water a bed, pick a crop, pet an
+   * animal or fish the pond. Each pays a little and is spent for the day.
+   */
+  useNeighbourSpot(
+    id: string,
+    index: number,
+    action: 'water' | 'pick' | 'pet' | 'fish'
+  ): ActionResult {
+    const view = this.neighbourFarms().find((entry) => entry.def.id === id);
+    if (!view) return { ok: false, message: 'There is no farm by that name.' };
+    const day = absoluteDay(this.data.season, this.data.year, this.data.day);
+    if (!this.data.neighbourGardens) this.data.neighbourGardens = {};
+    const garden = neighbourGarden(
+      view.def,
+      day,
+      this.data.neighbourGardens[id],
+      Object.keys(CROPS)
+    );
+    const bed = garden.beds.find((entry) => entry.index === index);
+
+    if (action === 'water') {
+      if (!bed || !bed.planted) return { ok: false, message: 'That bed is empty today.' };
+      if (bed.watered) return { ok: false, message: 'Already watered.' };
+      bed.watered = true;
+      this.data.stats.waters += 1;
+      this.finishNeighbourSpot(id, garden);
+      return {
+        ok: true,
+        message: `${view.def.farmer} thanks you for watering the ${bed.cropId}.`
+      };
+    }
+
+    if (action === 'pick') {
+      if (!bed || !bed.planted) return { ok: false, message: 'There is nothing to pick there.' };
+      if (!bed.ripe || bed.picked) return { ok: false, message: 'That crop is not ready yet.' };
+      bed.picked = true;
+      bed.ripe = false;
+      this.addItem(bed.cropId, 2);
+      this.grantXp(4);
+      this.finishNeighbourSpot(id, garden);
+      const name = bed.cropId.charAt(0).toUpperCase() + bed.cropId.slice(1);
+      return { ok: true, message: `You picked 2 ${name}. ${view.def.farmer} says keep them.` };
+    }
+
+    if (action === 'pet') {
+      const previous = this.data.neighbourGardens[id];
+      if (previous && previous.day === day && previous.pettedToday) {
+        return { ok: false, message: 'That animal has had enough fuss for today.' };
+      }
+      this.data.coins += 8;
+      this.data.stats.coinsEarned += 8;
+      this.grantXp(2);
+      this.finishNeighbourSpot(id, garden, true);
+      return { ok: true, message: 'The animal leans into your hand. +8 coins of good mood.' };
+    }
+
+    if (garden.fishLeft <= 0) return { ok: false, message: 'The pond has gone quiet for today.' };
+    const fishId = Object.keys(FISH)[0] ?? 'trout';
+    garden.fishCaught += 1;
+    this.addItem(fishId, 1);
+    this.grantXp(5);
+    this.finishNeighbourSpot(id, garden);
+    return { ok: true, message: `You reeled in a ${fishId}. The pond is ${garden.fishLeft} cast(s) from quiet.` };
+  }
+
+  /** Writes a garden back to the save after something was used on it. */
+  private finishNeighbourSpot(
+    id: string,
+    garden: NeighbourGardenState,
+    petted = false
+  ): void {
+    if (!this.data.neighbourGardens) this.data.neighbourGardens = {};
+    const previous = this.data.neighbourGardens[id];
+    if (!garden.visited) garden.visited = true;
+    const record = gardenSave(garden, previous);
+    if (petted) record.pettedToday = true;
+    else record.pettedToday = previous && previous.day === record.day ? previous.pettedToday : false;
+    this.data.neighbourGardens[id] = record;
+    this.markNeighbourVisit(id);
+    this.emitChange();
   }
 
   emitChange(): void {

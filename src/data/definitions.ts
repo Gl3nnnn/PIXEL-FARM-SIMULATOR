@@ -45,10 +45,10 @@ export const SEASON_INFO: Record<
   Season,
   { name: string; grass: number; grass2: number; tree: number; tree2: number; accent: string }
 > = {
-  spring: { name: 'Spring', grass: 0x93d95f, grass2: 0x84cb53, tree: 0x4f9e3d, tree2: 0x71c250, accent: '#bfff7a' },
-  summer: { name: 'Summer', grass: 0x82cf4f, grass2: 0x70bd3f, tree: 0x3f9234, tree2: 0x5cab40, accent: '#c8ff8a' },
-  fall: { name: 'Fall', grass: 0xe3c55c, grass2: 0xd4b44a, tree: 0xc96a24, tree2: 0xe8913a, accent: '#ffd76a' },
-  winter: { name: 'Winter', grass: 0xcfead9, grass2: 0xbfe0d2, tree: 0x6fae8f, tree2: 0x8fc7ab, accent: '#eafff5' }
+  spring: { name: 'Spring', grass: 0x84c454, grass2: 0x74b845, tree: 0x4f9e3d, tree2: 0x71c250, accent: '#a8e86a' },
+  summer: { name: 'Summer', grass: 0x74be45, grass2: 0x63ab39, tree: 0x3f9234, tree2: 0x5cab40, accent: '#aee878' },
+  fall: { name: 'Fall', grass: 0xd8b54e, grass2: 0xc7a342, tree: 0xc96a24, tree2: 0xe8913a, accent: '#f2c95c' },
+  winter: { name: 'Winter', grass: 0xbfdcce, grass2: 0xafd2c2, tree: 0x6fae8f, tree2: 0x8fc7ab, accent: '#d8f5e8' }
 };
 
 export const WEATHER_INFO: Record<Weather, { name: string; icon: string }> = {

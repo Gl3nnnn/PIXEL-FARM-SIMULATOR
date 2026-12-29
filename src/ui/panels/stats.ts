@@ -4,7 +4,18 @@ import { formatNumber } from '../../systems/util';
 import type { UIContext } from '../context';
 import { el, pill, progressBar, section, statRow } from '../uiKit';
 
-const wealthCharts = new WeakMap<HTMLCanvasElement, { destroy: () => void }>();
+let activeWealthChart: { destroy: () => void } | null = null;
+let activeWealthObserver: MutationObserver | null = null;
+
+/** Destroy the current wealth chart and stop watching for its panel closing.
+ *  Chart.js keeps a window resize listener alive, so a chart whose panel was
+ *  closed without destroy() would leak on every Stats visit. */
+function releaseWealthChart(): void {
+  activeWealthObserver?.disconnect();
+  activeWealthObserver = null;
+  activeWealthChart?.destroy();
+  activeWealthChart = null;
+}
 
 /** Draws the wealth diary with Chart.js. Loaded on demand so the chart code
  *  only downloads and runs when this panel actually opens. */
@@ -15,8 +26,7 @@ async function drawWealthChart(
 ): Promise<void> {
   const { Chart, registerables } = await import('chart.js');
   Chart.register(...registerables);
-  wealthCharts.get(canvas)?.destroy();
-  wealthCharts.delete(canvas);
+  releaseWealthChart();
   const ctx2d = canvas.getContext('2d');
   if (!ctx2d) throw new Error('no canvas');
   const gradient = ctx2d.createLinearGradient(0, 0, 0, 180);
@@ -71,7 +81,13 @@ async function drawWealthChart(
       }
     }
   });
-  wealthCharts.set(canvas, chart);
+  activeWealthChart = chart;
+  // Panels are rebuilt from scratch, so the canvas leaves the page when
+  // Stats closes — tear the chart down then instead of leaking it.
+  activeWealthObserver = new MutationObserver(() => {
+    if (!canvas.isConnected) releaseWealthChart();
+  });
+  activeWealthObserver.observe(document.body, { childList: true, subtree: true });
   const delta = history[history.length - 1] - history[0];
   insight.textContent =
     delta >= 0

@@ -50,16 +50,26 @@ export function renderNeighbours(ctx: UIContext, root: HTMLElement): void {
       info.appendChild(el('strong', undefined, `${entry.def.farmer} · ${entry.def.farmName}`));
       info.appendChild(el('span', 'hint', entry.def.specialty));
       const tags = el('div', 'tag-row');
-      tags.appendChild(pill(entry.canGreet ? 'Not visited today' : 'Visited today', entry.canGreet ? 'gold' : 'good'));
+      tags.appendChild(pill(entry.canGreet ? 'Gift waiting' : 'Gift collected today', entry.canGreet ? 'gold' : 'good'));
       tags.appendChild(pill(`Growing ${entry.growing.join(', ')}`));
       info.appendChild(tags);
       info.appendChild(el('span', 'hint', entry.news));
 
       const actions = el('div', 'row-actions');
       actions.appendChild(
-        button(entry.canGreet ? 'Say hello' : 'Visit tomorrow', {
+        button(`Visit ${entry.def.farmer}`, {
           small: true,
-          variant: entry.canGreet ? 'primary' : 'secondary',
+          variant: 'primary',
+          onClick: () => {
+            audio.play('click');
+            ctx.visitNeighbour(entry.def.id);
+          }
+        })
+      );
+      actions.appendChild(
+        button(entry.canGreet ? 'Gift by post' : 'Greeted today', {
+          small: true,
+          variant: 'secondary',
           disabled: !entry.canGreet,
           onClick: () => {
             const result = state.greetNeighbour(entry.def.id);
@@ -80,8 +90,15 @@ export function renderNeighbours(ctx: UIContext, root: HTMLElement): void {
 
     content.appendChild(
       section(
-        'What a visit gives',
-        'Forty-five coins and a little experience, once per farm per day. Nothing is lost by skipping a day.'
+        'Walking over',
+        'Press Visit and you walk onto their farm. Water the beds, pick what is ripe, pet the animals and cast in the pond. Everything you gather goes straight into your bag, and a fresh garden waits each day.'
+      )
+    );
+
+    content.appendChild(
+      section(
+        'The gift',
+        'Forty-five coins and a little experience the first time you walk over each day, given when you greet the farmer in person. Nothing is lost by skipping a day.'
       )
     );
 

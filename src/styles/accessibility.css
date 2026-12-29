@@ -1,0 +1,31 @@
+/* ---------------------------------------------------------------------------
+   Focus and motion polish (accessibility)
+
+   Keyboard users always see where they are, and the panel shell itself never
+   shows a focus ring when the game moves focus into it silently.
+--------------------------------------------------------------------------- */
+
+.panel:focus,
+.panel:focus-visible {
+  outline: none;
+}
+
+.panel button:focus-visible,
+.panel input:focus-visible,
+.panel select:focus-visible,
+.panel textarea:focus-visible,
+.confirm-box button:focus-visible {
+  outline: 3px solid #ffd75e;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-overlay,
+  .confirm-box,
+  .panel-layer,
+  .panel {
+    animation: none !important;
+    transition: none !important;
+  }
+}

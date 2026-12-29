@@ -1,4 +1,10 @@
-import type { NeighbourFarmDef, NeighbourVisitSave, SaveData } from '../types';
+import type {
+  NeighbourFarmDef,
+  NeighbourGardenSave,
+  NeighbourGardenState,
+  NeighbourVisitSave,
+  SaveData
+} from '../types';
 
 /*
  * Neighbour farms.
@@ -161,4 +167,94 @@ export function neighbourFarms(save: SaveData, day: number): NeighbourFarmView[]
 /** The small gift a hello brings back: coins and a heart for the valley. */
 export function greetingGift(): { coins: number; xp: number } {
   return { coins: 45, xp: 8 };
+}
+
+/*
+ * The garden you can walk into.
+ *
+ * Each farm has six beds and a pond. Every in-game day the beds get a fresh
+ * crop: some are ripe and ready to pick, the rest need watering first, and a
+ * little of what you pick or catch goes home with you. The beds are stored by
+ * index in the save, so the farm you left is the farm you come back to.
+ */
+
+const BEDS = 6;
+const CROP_IDS = ['wheat', 'carrot', 'pumpkin', 'strawberry', 'corn', 'kale', 'turnip'];
+
+/** Which crops the seeds of this farm can grow, filtered to ones the game knows. */
+function bedCrops(known: string[]): string[] {
+  const valid = CROP_IDS.filter((id) => known.includes(id));
+  return valid.length > 0 ? valid : known.slice(0, 4);
+}
+
+/** Where the six beds sit on the map, in tile coordinates. */
+export const GARDEN_BEDS: Array<{ x: number; y: number }> = [
+  { x: 3, y: 6 },
+  { x: 5, y: 6 },
+  { x: 3, y: 8 },
+  { x: 5, y: 8 },
+  { x: 11, y: 6 },
+  { x: 12, y: 8 }
+];
+
+/** Builds today's garden for a neighbour. Same seed and day, same garden. */
+export function neighbourGarden(
+  def: NeighbourFarmDef,
+  day: number,
+  saved: NeighbourGardenSave | undefined,
+  knownCrops: string[]
+): NeighbourGardenState {
+  const crops = bedCrops(knownCrops);
+  const rand = seeded(def.seed + day * 733);
+
+  const beds = GARDEN_BEDS.map((spot, index) => {
+    const planted = rand() < 0.82;
+    const cropId = crops[Math.floor(rand() * crops.length)];
+    const ripe = planted && rand() < 0.45;
+    return {
+      index,
+      x: spot.x,
+      y: spot.y,
+      cropId,
+      planted,
+      ripe,
+      watered: false,
+      picked: false
+    };
+  });
+
+  if (saved && saved.day === day) {
+    for (const bed of beds) {
+      const entry = saved.beds.find((item) => item.index === bed.index);
+      if (!entry) continue;
+      bed.watered = entry.watered === true;
+      bed.picked = entry.picked === true;
+      if (bed.picked) bed.ripe = false;
+    }
+  }
+
+  const caught = saved && saved.day === day ? saved.fishCaught : 0;
+  return {
+    day,
+    beds,
+    fishLeft: Math.max(0, 2 - caught),
+    fishCaught: caught,
+    visited: Boolean(saved)
+  };
+}
+
+/** The save record for a garden, in the shape the save file keeps. */
+export function gardenSave(
+  state: NeighbourGardenState,
+  previous: NeighbourGardenSave | undefined
+): NeighbourGardenSave {
+  return {
+    day: state.day,
+    fishCaught: state.fishCaught,
+    beds: state.beds.map((bed) => ({
+      index: bed.index,
+      watered: bed.watered,
+      picked: bed.picked
+    }))
+  };
 }

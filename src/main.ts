@@ -2,9 +2,15 @@
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/fredoka/index.css';
 import './styles/main.css';
+import './styles/accessibility.css';
+import './styles/neighbours.css';
+// Imported last on purpose: this file owns the in-game HUD layout outright,
+// so the older HUD layers in main.css can no longer fight over it.
+import './styles/hud-layout.css';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
 import { GameScene } from './game/scenes/GameScene';
+import { NeighbourScene } from './game/scenes/NeighbourScene';
 import { audio } from './systems/audio';
 import { captureInstallPrompt, watchForUpdate } from './systems/pwa';
 
@@ -28,7 +34,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false
     }
   },
-  scene: [BootScene, MenuScene, GameScene]
+  scene: [BootScene, MenuScene, GameScene, NeighbourScene]
 };
 
 function hideBootScreen(): void {
@@ -65,6 +71,29 @@ try {
 window.addEventListener('error', (event) => {
   if (document.getElementById('boot-screen')) {
     showFatal(`Startup error: ${event.message}`);
+  }
+});
+
+// Failures that happen after startup are never swallowed silently: the player
+// gets one calm message instead of a farm that quietly stops responding.
+let lastReported = '';
+let lastReportedAt = 0;
+function reportFailure(detail: string): void {
+  const now = Date.now();
+  if (detail === lastReported && now - lastReportedAt < 5000) return;
+  lastReported = detail;
+  lastReportedAt = now;
+  window.dispatchEvent(new CustomEvent<string>('pfs:failure', { detail }));
+}
+
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('Unhandled promise rejection:', event.reason);
+  reportFailure('Something did not finish loading. Your farm is still safe.');
+});
+
+window.addEventListener('error', (event) => {
+  if (event.message && !document.getElementById('boot-screen')) {
+    reportFailure('Something went wrong in the game. Try reloading if it keeps happening.');
   }
 });
 

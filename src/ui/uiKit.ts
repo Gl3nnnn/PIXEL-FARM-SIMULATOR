@@ -123,6 +123,10 @@ export function pill(text: string, className = ''): HTMLElement {
   return el('span', `pill ${className}`.trim(), text);
 }
 
+const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+let confirmSeq = 0;
+
 export function confirmDialog(
   root: HTMLElement,
   title: string,
@@ -131,18 +135,57 @@ export function confirmDialog(
   onConfirm: () => void,
   danger = false
 ): void {
+  const previousFocus = document.activeElement as HTMLElement | null;
   const overlay = el('div', 'confirm-overlay');
   const box = el('div', 'confirm-box');
-  box.appendChild(el('h3', undefined, title));
+  const titleEl = el('h3', undefined, title);
+  titleEl.id = `confirm-title-${++confirmSeq}`;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', titleEl.id);
+  box.appendChild(titleEl);
   box.appendChild(el('p', undefined, message));
   const actions = el('div', 'confirm-actions');
+
+  // Escape closes this box only. The listener runs in the capture phase and
+  // stops the event, so the game's own Escape (close the panel underneath)
+  // never fires while a question is waiting for an answer.
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const nodes = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (nodes.length === 0) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    const active = document.activeElement;
+    const outside = active === null || !box.contains(active);
+    if (e.shiftKey && (active === first || outside)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || outside)) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  const close = (): void => {
+    window.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    if (previousFocus && document.contains(previousFocus)) previousFocus.focus();
+  };
+
   const cancel = button('Cancel', {
-    onClick: () => overlay.remove()
+    onClick: close
   });
   const ok = button(confirmLabel, {
     variant: danger ? 'danger' : 'primary',
     onClick: () => {
-      overlay.remove();
+      close();
       onConfirm();
     }
   });
@@ -150,9 +193,14 @@ export function confirmDialog(
   box.appendChild(actions);
   overlay.appendChild(box);
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) close();
   });
+  window.addEventListener('keydown', onKey, true);
   root.appendChild(overlay);
+
+  // A destructive question opens on Cancel, so Enter never deletes anything
+  // by accident; anything else opens on the confirming button.
+  (danger ? cancel : ok).focus();
 }
 
 export function tooltip(text: string): HTMLElement {

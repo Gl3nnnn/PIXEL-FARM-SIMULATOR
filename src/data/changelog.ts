@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.12.0';
+export const GAME_VERSION = '3.17.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,133 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.17.0',
+    date: 'Dec 6, 2026',
+    title: 'The HUD finally fits the farm',
+    changes: [
+      'The whole in-game overlay now comes from one layout file instead of six style layers that disagreed with each other. That was the real reason the bar wrapped, floated narrow and covered the farm.',
+      'Coins, date and time share one slim cream strip, and farmer level, experience and energy sit in one compact block beside it, with the next unlock as a single small line.',
+      'All eight menu buttons are the same size, with their labels, shortcut keys and reminder badges lined up. Sleep is the one gold button, because it is the action that ends your day.',
+      'On a phone the menu takes two even rows so every name is written out in full instead of being cut to “ST…” or “QU…”.',
+      'The hotbar is smaller and centred, with tidy slots, a clear gold highlight on the tool you hold, and quantities sitting neatly in the corner.',
+      'Every size is driven by two shared values, so the whole overlay shrinks together on tablets, phones and short screens instead of each piece scaling on its own.',
+      'The “next unlock” teaser stays, but as one compact line rather than a block that pushed the bar taller.',
+      'The tiny “?” on the More button is now a chevron, so it reads as “opens a list” instead of looking like a help icon.'
+    ]
+  },
+  {
+    version: '3.16.0',
+    date: 'Dec 5, 2026',
+    title: 'Animals that actually look like animals',
+    changes: [
+      'Every animal is now drawn as its own creature instead of sharing one of three generic blobs. Cows have horns and patches, sheep have a woolly coat, horses have a mane and long legs, pigs have a flat snout and a curly tail.',
+      'Birds are real birds now: legs, a beak, a tail and a folded wing. Ducks and geese got long necks, turkeys and peacocks spread their fans, ostriches stand tall on long legs.',
+      'Small animals such as rabbits, hamsters and hedgehogs are drawn low to the ground, and the pond crew (frogs, turtles, crabs, fish, octopus, seahorse) each have their own shape.',
+      'Animals are the right size relative to each other and to the farmer: a cow towers over a chicken, and a bee is tiny.',
+    ]
+  },
+  {
+    version: '3.15.0',
+    date: 'Dec 4, 2026',
+    title: 'Visit your neighbours in person',
+    changes: [
+      'Visit now walks you onto their farm instead of just marking them greeted. Every farm is a real place with a house, a barn, trees, a pond and a gate.',
+      'On their farm you can talk to the farmer for the daily gift, water their six beds, pick whatever is ripe, pet the hens and sheep, and cast in the pond twice a day.',
+      'Whatever you gather goes straight into your bag, and each new day brings a fresh garden with different beds ready.',
+      'A gold back button and Escape bring you home to the exact spot you left, and the visit is saved both ways.'
+    ]
+  },
+  {
+    version: '3.14.4',
+    date: 'Dec 3, 2026',
+    title: 'The menu bar spans the whole screen',
+    changes: [
+      'The menu row was capped at a fixed width, so on a narrow window or a phone it stopped partway across and left a big empty gap on the right. The buttons were squeezed into what room was left, which is why MARKET and QUESTS showed as “MARK…” and “QUES…”.',
+      'It now stretches edge to edge and every button shares the width evenly, so each menu name is written out in full at every screen size.',
+      'On tablets the shortcut letters step aside to give that space back to the names; on small phones the type tightens a little instead of cutting a word in half.',
+    ],
+  },
+  {
+    version: '3.14.3',
+    date: 'Dec 2, 2026',
+    title: 'The More menu is readable again',
+    changes: [
+      'The More menu had cream text on a cream background after the panel was repainted, so the whole list was almost invisible. Its entries, shortcut keys and divider now use dark wood-brown and read clearly.',
+      'The list also had no height limit, so the last entries fell off the bottom of the screen. It now stops short of the screen edge and scrolls on its own, with a slim scrollbar.',
+      'On a phone the list opens as a full-width sheet with one clear row per entry, and every row is a comfortable size to tap.',
+      'Screen readers now say “Pause menu (Esc)” instead of running the shortcut letter into the name.'
+    ]
+  },
+  {
+    version: '3.14.2',
+    date: 'Dec 2, 2026',
+    title: 'The HUD fits small screens properly now',
+    changes: [
+      'On a narrow window or a phone, the menu buttons used to break into two rows with a big empty cream slab around them. They now stay on one tidy row, sharing the width evenly, and the shortcut letters hide on touch screens so every menu name still fits.',
+      'The hotbar and the tool label scale down with the screen instead of staying at full desktop size and hogging the bottom of the farm.',
+      'The saved-note tab sits just above the bottom bar instead of floating over the field.',
+      'Locked field signs on the farm now use the same warm cream and rounded font as the menus, so they read as part of the game instead of stray white tags.'
+    ]
+  },
+  {
+    version: '3.14.1',
+    date: 'Dec 1, 2026',
+    title: 'Smoother play and a save that survives switching apps',
+    changes: [
+      'The game no longer redraws the hover box and the crop label on every single frame. It now only redraws when the pointer actually moves to a new tile or the tile changes, which keeps the farm smooth on slower phones and laptops.',
+      'Animal name bubbles and shadows update a few times a second instead of every frame - animals walk slowly, so nothing looks different, but the game does less work.',
+      'Switching to another app on a phone now saves the farm right away. Before, only closing the tab did, so a phone that quietly paused the page could lose the last few minutes of play.',
+      'The label that pops up over a growing crop now uses the same rounded font as the rest of the game, instead of a narrow typewriter font.',
+      'The More menu reads its entries properly to a screen reader now - just the name, instead of the name plus the reminder count and the shortcut letter run together.'
+    ]
+  },
+  {
+    version: '3.14.0',
+    date: '2026-11-30',
+    title: 'Easier to use with a keyboard and a screen reader',
+    changes: [
+      'Panels now announce themselves as proper dialogs, so a screen reader reads the panel title and its contents instead of jumping around the page.',
+      'Opening a panel moves keyboard focus inside it, and closing it puts focus back on the button you pressed - so Tab never leaves you stranded.',
+      'Confirmation questions can be answered with the keyboard: Escape cancels, Tab stays within the question, and a dangerous question opens on Cancel so pressing Enter can never delete something by accident.',
+      'Toasts are announced politely, and error messages are announced at once, so a failed save is never silent.',
+      'If something breaks after startup, the game now tells you plainly instead of quietly stopping - the same message appears once, not ten times.'
+    ]
+  },
+  {
+    version: '3.13.3',
+    date: '2026-11-29',
+    title: 'Tidier top bar',
+    changes: [
+      'The top bar is one clean row now. Coins, date, time and weather all share the same cream plate and the same text colours - the coins used to sit in their own yellow box while the rest were plain. The little saved note that floated loose underneath is now a small tab tucked right under the bar.'
+    ]
+  },
+  {
+    version: '3.13.2',
+    date: '2026-11-28',
+    title: 'Calmer colours: the farm glows less at midday',
+    changes: [
+      'The whole farm was sitting a touch too bright: neon-bright grass, a screen filter pushing brightness and colour up, and a warm midday wash all stacked together. All three came down a notch, so the grass reads fresh instead of glowing, shadows stay visible, and the cheerful cartoon colours are still there - just easier on the eyes.'
+    ]
+  },
+  {
+    version: '3.13.1',
+    date: '2026-11-27',
+    title: 'Villagers walk around walls now',
+    changes: [
+      'Villagers no longer stroll in a straight line through fences, buildings, trees and ponds. They now follow a proper route around whatever is in the way - the same walk-anywhere pathfinding your farmer uses - and if a spot cannot be reached, they simply pick another one nearby.'
+    ]
+  },
+  {
+    version: '3.13.0',
+    date: '2026-11-26',
+    title: 'Graphics fixes: readable top bar, calmer grass and water',
+    changes: [
+      'The date, time and weather labels at the top are readable again, and the energy words in the farmer box went dark on cream where they belong. The farm colours also came down one notch, so the grass is fresh instead of neon and shadows stay visible.',
+      'Water no longer repeats as a stack of blue blocks: the hard edge bands and plus-shaped sparkles are gone, replaced by thin, faint wavelets that drift and fade. Paths lost their slab grid lines too, and now carry rounded stepping stones.',
+      'Grass, fences and trees were repainted where they looked weakest: soft sun pools instead of confetti squares, upright pickets that read as a fence instead of a ladder, sturdier gate posts, and a firmer shadow under every tree so it sits on the ground.'
+    ]
+  },
   {
     version: '3.12.0',
     date: '2026-11-25',

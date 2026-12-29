@@ -382,6 +382,32 @@ function sanitizeNeighbourVisits(raw: unknown): SaveData['neighbourVisits'] {
   return out;
 }
 
+/** Today's gardens for the three neighbour farms; anything malformed is dropped. */
+function sanitizeNeighbourGardens(raw: unknown): SaveData['neighbourGardens'] {
+  if (!isRecord(raw)) return {};
+  const ids = new Set(NEIGHBOUR_FARMS.map((farm) => farm.id));
+  const out: SaveData['neighbourGardens'] = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!ids.has(id) || !isRecord(value)) continue;
+    const beds = Array.isArray(value.beds)
+      ? value.beds
+          .filter((bed): bed is Record<string, unknown> => isRecord(bed))
+          .map((bed) => ({
+            index: Math.min(5, Math.max(0, Math.floor(toFinite(bed.index, 0)))),
+            watered: toBool(bed.watered, false),
+            picked: toBool(bed.picked, false)
+          }))
+      : [];
+    out[id] = {
+      day: Math.max(0, Math.floor(toFinite(value.day, 0))),
+      fishCaught: Math.min(2, Math.max(0, Math.floor(toFinite(value.fishCaught, 0)))),
+      beds,
+      pettedToday: toBool(value.pettedToday, false)
+    };
+  }
+  return out;
+}
+
 function sanitizeWeekly(raw: unknown): WeeklySave | null {
   if (!isRecord(raw)) return null;
   if (!Array.isArray(raw.list)) return null;
@@ -1044,6 +1070,7 @@ export function sanitizeSave(raw: Record<string, unknown>): SaveData {
     seasonTrack: sanitizeSeasonTrack(d.seasonTrack, seasonValue, yearValue),
     legacy: sanitizeLegacy(d.legacy),
     neighbourVisits: sanitizeNeighbourVisits(d.neighbourVisits),
+    neighbourGardens: sanitizeNeighbourGardens(d.neighbourGardens),
     worldEvents: sanitizeWorldEvents(d.worldEvents),
     orders: sanitizeOrders(d.orders),
     places: sanitizePlaces(d.places)
