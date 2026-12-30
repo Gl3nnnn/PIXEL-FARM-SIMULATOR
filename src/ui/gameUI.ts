@@ -123,9 +123,14 @@ export class GameUI {
   private avatarImg!: HTMLImageElement;
   private miniCanvas: HTMLCanvasElement | null = null;
   private miniPlayer: HTMLElement | null = null;
+  /** True when the farm behind the dot no longer matches the canvas. */
+  private miniDirty = true;
+  /** Releases the state subscription that marks the map stale. */
+  private miniOff: (() => void) | null = null;
   private miniMapEl: HTMLElement | null = null;
   private miniRestore: HTMLButtonElement | null = null;
   private topObserver: ResizeObserver | null = null;
+  private saveTimer: number | null = null;
   private questTracker: HTMLElement | null = null;
   private trackerToggle: HTMLButtonElement | null = null;
   private trackerCount: HTMLElement | null = null;
@@ -241,6 +246,11 @@ export class GameUI {
       legacyRestart: (data) => this.handlers.legacyRestart(data),
       visitNeighbour: (id) => this.handlers.visitNeighbour?.(id)
     };
+    // Any change to the farm (tilling, planting, building, buying land) marks
+    // the corner map stale so its next dot move repaints it once.
+    this.miniOff = state.emitter.on('change', () => {
+      this.miniDirty = true;
+    });
   }
 
   mount(): void {
@@ -572,7 +582,13 @@ export class GameUI {
   destroy(): void {
     if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
     this.stopWatchingTopBar();
+    if (this.saveTimer !== null) {
+      window.clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
     this.closeFishingGame();
+    this.miniOff?.();
+    this.miniOff = null;
     this.unsubs.forEach((fn) => fn());
     this.unsubs = [];
     this.root.remove();
@@ -652,8 +668,25 @@ export class GameUI {
     }, 3200);
   }
 
+  /**
+   * Shows the save state as a small chip under the bar, then lets it fade.
+   *
+   * A permanent badge sits on top of the farm all session, so the chip only
+   * appears while something is happening and disappears once it is done.
+   * A failure stays up longer because the player has to notice it.
+   */
   setSaveStatus(text: string): void {
-    if (this.saveEl) this.saveEl.textContent = text;
+    if (!this.saveEl) return;
+    this.saveEl.textContent = text;
+    this.saveEl.classList.toggle('is-saving', text.startsWith('Saving'));
+    this.saveEl.classList.toggle('is-failed', text.startsWith('Save failed'));
+    this.saveEl.classList.add('visible');
+    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+    const hold = text.startsWith('Save failed') ? 6000 : 2400;
+    this.saveTimer = window.setTimeout(() => {
+      this.saveEl?.classList.remove('visible');
+      this.saveTimer = null;
+    }, hold);
   }
 
   noteMovement(distance: number): void {
@@ -1525,6 +1558,10 @@ export class GameUI {
   private refresh(): void {
     if (!this.root) return;
     this.refreshHud();
+    // A farm change while standing still still needs to reach the corner map.
+    if (this.miniDirty) {
+      this.paintMiniMapBackground();
+    }
     if (this.panelRefresh && !this.panelLayer.classList.contains('hidden')) {
       this.panelRefresh();
     }
@@ -1658,7 +1695,12 @@ export class GameUI {
   private watchTopBar(top: HTMLElement): void {
     const publish = (): void => {
       const height = Math.ceil(top.getBoundingClientRect().height);
-      if (height > 0) top.style.setProperty('--hud-top-h', `${height}px`);
+      if (height <= 0) return;
+      // Publish on the overlay root as well: the save chip, the tracker and
+      // the corner map are siblings of the bar, so a variable set on the bar
+      // alone never reaches them and they all fell back to a guessed offset.
+      top.style.setProperty('--hud-top-h', `${height}px`);
+      top.parentElement?.style.setProperty('--hud-top-h', `${height}px`);
     };
     publish();
     if (typeof ResizeObserver === 'undefined') {
@@ -1752,25 +1794,45 @@ export class GameUI {
     this.miniOpen = visible;
     this.miniMapEl?.classList.toggle('hidden', !visible);
     this.miniRestore?.classList.toggle('hidden', visible);
-    if (visible) this.refreshMiniMap(this.state.data.player.x, this.state.data.player.y);
+    if (visible) {
+      this.miniDirty = true;
+      this.refreshMiniMap(this.state.data.player.x, this.state.data.player.y);
+    }
   }
 
   /**
-   * Repaints the corner map and moves the player dot. This is a whole-canvas
-   * redraw, so the scene calls it when the player changes tile rather than
-   * every frame.
+   * Moves the player dot on the corner map, and repaints the farm behind it
+   * only when the farm changed. Walking used to repaint the whole map on every
+   * tile crossing, which cost thousands of fills under the player's feet.
    */
   refreshMiniMap(tileX: number, tileY: number): void {
+    if (this.miniPlayer) {
+      this.miniPlayer.style.left = `${tileX * MINI_CELL + 1}px`;
+      this.miniPlayer.style.top = `${tileY * MINI_CELL + 1}px`;
+    }
+    // Walking across a tile only moves the dot. The farm behind it is redrawn
+    // when something on it changes, not sixty times a second under the feet.
+    if (this.miniDirty) this.paintMiniMapBackground();
+  }
+
+  /**
+   * Repaints the static farm behind the player dot. This is a whole-canvas
+   * redraw of every tile plus a scan of every tilled plot, so it is kept off
+   * the walking path and run only when the farm actually changed.
+   */
+  private paintMiniMapBackground(): void {
     const canvas = this.miniCanvas;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     drawWorldMiniMap(ctx, MINI_CELL, this.state, this.state.readyPlotMap());
-    if (this.miniPlayer) {
-      this.miniPlayer.style.left = `${tileX * MINI_CELL + 1}px`;
-      this.miniPlayer.style.top = `${tileY * MINI_CELL + 1}px`;
-    }
+    this.miniDirty = false;
+  }
+
+  /** Marks the corner map stale; the next dot move repaints it. */
+  markMiniMapDirty(): void {
+    this.miniDirty = true;
   }
 
   /**

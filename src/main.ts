@@ -21,6 +21,10 @@ import './styles/farmer-designer.css';
 import './styles/story-intro.css';
 // The morning report's card layout, loaded last so it owns the day summary.
 import './styles/morning-report.css';
+
+// The save chip is anchored to the measured bar height, so it must come after
+// the HUD layers that position the bar.
+import './styles/save-chip.css';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
 import { GameScene } from './game/scenes/GameScene';

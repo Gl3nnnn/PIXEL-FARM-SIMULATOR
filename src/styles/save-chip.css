@@ -1,0 +1,71 @@
+/* ---------------------------------------------------------- save chip
+ *
+ * The save state used to sit as a permanent pill in the corner. It landed on
+ * the Store button because it guessed the bar's height with `--hud-unit`,
+ * which is one row, while a wide window puts the buttons on two.
+ *
+ * Now it is anchored to the measured bar height, centred so it never covers a
+ * button, and it only appears while a save is happening.
+ */
+
+.hud .save-status {
+  position: absolute;
+  top: calc(
+    var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-top-h, 96px) + 8px
+  );
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -6px);
+  max-width: min(320px, 80vw);
+  margin: 0;
+  padding: 3px 12px 4px;
+  border: 2px solid rgba(122, 82, 48, 0.5);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fbf0cd, #f3e2b4);
+  color: #7d6231;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(20, 30, 10, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 220ms ease;
+  z-index: 6;
+}
+
+.hud .save-status.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Saving is a quiet notice; a failed save has to read as a warning, so it
+   carries the same amber-red as the other danger chips. */
+.hud .save-status.is-failed {
+  border-color: #a8442c;
+  background: linear-gradient(180deg, #fde2cf, #f3c5a6);
+  color: #8a2f18;
+}
+
+/* Phones: the bar is two rows tall and the tracker lives on the left, so the
+   chip tucks under the bar on the right, above the hotbar. */
+@media (max-width: 760px) {
+  .hud .save-status {
+    top: auto;
+    bottom: calc(
+      var(--hud-slot) + 46px + env(safe-area-inset-bottom, 0px)
+    );
+    left: auto;
+    right: calc(var(--hud-pad) + env(safe-area-inset-right, 0px));
+    transform: translateY(4px);
+    max-width: 62vw;
+  }
+
+  .hud .save-status.visible {
+    transform: translateY(0);
+  }
+}

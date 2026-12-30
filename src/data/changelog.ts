@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.32.0';
+export const GAME_VERSION = '3.34.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.34.0',
+    date: 'Dec 8, 2026',
+    title: 'Walking without the stutter',
+    changes: [
+      'Walking no longer hitches as you cross each tile. The corner map used to repaint all 3,072 tiles every time your feet entered a new square.',
+      'The farm behind the map is now painted once and kept, so walking only slides the player dot across it.',
+      'The map repaints itself when the farm actually changes — tilling, planting, building or buying new land.',
+      'The map\'s own repaint cost is now paid at most once per change, not on every step you take.'
+    ]
+  },
+  {
+    version: '3.33.0',
+    date: 'Dec 8, 2026',
+    title: 'A quieter save note',
+    changes: [
+      'The save note no longer sits on top of the Store button. It used to guess where the bar ended and land in the middle of the buttons whenever the menu took two rows.',
+      'It only appears while the farm is saving, then fades away after a couple of seconds instead of hanging there all session.',
+      'A failed save now stays up longer and turns amber-red, so it is hard to miss.',
+      'The note, the Today card and the corner map all anchor to the bar height the game actually measures, so nothing overlaps at any window size.'
+    ]
+  },
   {
     version: '3.32.0',
     date: 'Dec 8, 2026',
