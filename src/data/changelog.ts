@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.34.0';
+export const GAME_VERSION = '3.40.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,78 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.40.0',
+    date: 'Dec 9, 2026',
+    title: 'A loading screen worth looking at',
+    changes: [
+      'The loading screen is a full pixel-art farm at dawn instead of a flat green box: banded sky, a rising sun, flowing hills, pines along the ridge, a barn with a silo, a farmhouse with lit windows and a gate opening onto a dirt path.',
+      'It now fills the whole screen and keeps its own shape, so the scenery is never squashed into an oval sun or spiky hills.',
+      'The title lockup, bar and stage are lifted clear of the art by a soft scrim, so the words stay readable without hiding the farm.',
+      'Small life was added: drifting clouds, chimney smoke off the roof, and a slowly breathing sun.',
+    ],
+  },
+  {
+    version: '3.39.0',
+    date: 'Dec 9, 2026',
+    title: 'Signs that look like signs',
+    changes: [
+      'Locked land now carries a painted wooden board on a post instead of a flat grey text box, so a price reads as something standing in the field.',
+      'The board stretches to fit the words, so a long field name can no longer be sliced off at the sign edge.',
+      'Signs sit above the weather and night wash, so a price stays readable after dark and in rain.',
+      'Both the board and its words are clickable to buy the land, and the hint chip tells you when you are short of coins.'
+    ]
+  },
+  {
+    version: '3.38.0',
+    date: 'Dec 9, 2026',
+    title: 'Neighbour farms worth the walk',
+    changes: [
+      'A neighbour farm is now 24 by 17 tiles instead of 18 by 13, so there is room for a street, a yard, an orchard and a proper pond.',
+      'Each farm is laid out from its own seed, so Hazel keeps a greenhouse, Bram a well and Opal a shed, and the orchard sits in a different corner on each.',
+      'The farmstead is finished: a farmhouse and barn from the game art, fruit trees with windfalls, a fenced animal pen, reeds and lily pads on the pond, wildflowers through the grass and two birds crossing the sky.',
+      'The farm had a visible checkerboard of grass squares. The per-tile grass overlay is gone, so the ground reads as one meadow.',
+      'The visit bar now names the farm, says who lives there and what they grow, and counts what is ripe and what is left to catch before you walk in.',
+      'Garden beds moved into two tidy rows beside the path, and the animals stand inside their pen instead of loose on the grass.'
+    ]
+  },
+  {
+    version: '3.37.0',
+    date: 'Dec 9, 2026',
+    title: 'Buy land where you stand',
+    changes: [
+      'A locked field can be bought on the spot: click its price sign, or stand inside the plot and press E. Before, the only way to buy land was buried in the Build menu.',
+      'The sign now says so, reading the plot name, the price, and either Click to buy · or press E or Need more coins depending on your purse.',
+      'Buying plays the level-up chime, throws sparkles over the new field and saves straight away, so the purchase cannot be lost.',
+      'The visitors panel is rebuilt: each neighbour has a portrait tile, a heart row, a friendliness tier from Stranger to Sweetheart, and their schedule and gift list on their own lines.',
+      'A summary at the top of the panel counts who you have met, who is here right now, your total hearts and how many are romanceable.',
+      'Neighbours who are visiting carry a HERE flag and a green frame, and birthdays turn the card gold.'
+    ]
+  },
+  {
+    version: '3.36.0',
+    date: 'Dec 9, 2026',
+    title: 'New versions announce themselves',
+    changes: [
+      'A notice now appears on its own when a newer version is ready, with a Reload now button.',
+      'The game also checks for updates when you return to the tab, so a fresh build is not missed.',
+      'Your farm saves itself first, so reloading into a new version never loses progress.',
+      'The giant 8,700-line stylesheet is split into six ordered files, so a fix can no longer silently undo another.',
+      'Version numbers in the project files match the version the game reports again.'
+    ]
+  },
+  {
+    version: '3.35.0',
+    date: 'Dec 9, 2026',
+    title: 'A loading screen worth watching',
+    changes: [
+      'The start screen is now a little farm at golden hour instead of an empty green box.',
+      'The loading bar reports real work: each stage fills it only when that stage has truly finished.',
+      'Tips worth reading cycle underneath, with the real keys for harvesting, feeding and the map.',
+      'The screen now clears the moment the menu is actually clickable, not after a guessed delay.',
+      'A startup failure shows a clear red message on the same screen instead of a stuck bar.'
+    ]
+  },
   {
     version: '3.34.0',
     date: 'Dec 8, 2026',

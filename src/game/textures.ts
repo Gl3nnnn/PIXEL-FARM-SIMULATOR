@@ -2291,6 +2291,41 @@ function drawButterfly(ctx: Ctx, frame: number, variant: number): void {
   px(ctx, 4, 0, 1, 1, '#3a2a1a');
 }
 
+/**
+ * The locked-field price sign: a wooden board on a post. Drawn as art rather
+ * than a text box so the price reads as a thing standing in the field. The
+ * text sits on top of this, so the board carries the frame, shading and
+ * nails while the label carries only words.
+ */
+function drawPlotSign(ctx: Ctx, w: number, h: number): void {
+  px(ctx, 0, 0, w, h, 'rgba(0,0,0,0)');
+  const postX = Math.round(w / 2) - 3;
+  // Post first, so the board overlaps it and reads as mounted in front.
+  px(ctx, postX, 18, 6, h - 18, '#7a5129');
+  px(ctx, postX, 18, 2, h - 18, '#9c6a38');
+  px(ctx, postX + 5, 18, 1, h - 18, '#5c3c1e');
+
+  // Board, with a dark rim and a lit top edge.
+  px(ctx, 0, 2, w, 22, '#5c3c1e');
+  px(ctx, 1, 1, w - 2, 22, '#6b4423');
+  px(ctx, 2, 0, w - 4, 22, '#7a5129');
+  px(ctx, 2, 0, w - 4, 2, '#9c6a38');
+  // Cream face the words sit on.
+  px(ctx, 4, 3, w - 8, 16, '#f0e0bd');
+  px(ctx, 4, 3, w - 8, 1, '#fff8e6');
+  px(ctx, 4, 18, w - 8, 1, '#d6c39a');
+  // Grain lines, kept faint so they never fight the text.
+  px(ctx, 6, 8, w - 12, 1, 'rgba(122, 81, 41, 0.16)');
+  px(ctx, 6, 14, w - 12, 1, 'rgba(122, 81, 41, 0.16)');
+  // Corner nails.
+  for (const nx of [5, w - 7]) {
+    px(ctx, nx, 4, 2, 2, '#b98449');
+    px(ctx, nx, 4, 1, 1, '#e0b573');
+  }
+  // Ground shadow so the post sits on the grass.
+  px(ctx, postX - 3, h - 2, 12, 2, 'rgba(0,0,0,0.18)');
+}
+
 function drawFence(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 14, 'rgba(0,0,0,0)');
   // Warm timber rails with two posts. The old pickets were near-white, so a
@@ -2732,6 +2767,7 @@ export function generateTextures(scene: Phaser.Scene): void {
   makeTexture(scene, 'bush', 20, 14, drawBush);
   makeTexture(scene, 'b_fence', 16, 16, drawFence);
   makeTexture(scene, 'b_fence_v', 16, 16, drawFenceVertical);
+  makeTexture(scene, 'plot_sign', 48, 34, drawPlotSign);
   makeTexture(scene, 'fence', 16, 14, drawFence);
   makeTexture(scene, 'fence_gate_post', 12, 20, drawGatePost);
   makeTexture(scene, 'hedge_strip', 16, 8, drawHedgeStrip);

@@ -189,12 +189,12 @@ function bedCrops(known: string[]): string[] {
 
 /** Where the six beds sit on the map, in tile coordinates. */
 export const GARDEN_BEDS: Array<{ x: number; y: number }> = [
-  { x: 3, y: 6 },
-  { x: 5, y: 6 },
-  { x: 3, y: 8 },
-  { x: 5, y: 8 },
-  { x: 11, y: 6 },
-  { x: 12, y: 8 }
+  { x: 4, y: 7 },
+  { x: 6, y: 7 },
+  { x: 8, y: 7 },
+  { x: 4, y: 10 },
+  { x: 6, y: 10 },
+  { x: 8, y: 10 }
 ];
 
 /** Builds today's garden for a neighbour. Same seed and day, same garden. */

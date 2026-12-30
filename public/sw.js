@@ -7,7 +7,7 @@
 
    Bump CACHE on any change to how the game looks: the activate step deletes
    every older cache, so a stale shell can never keep serving old artwork. */
-const CACHE = 'pixel-farm-v3';
+const CACHE = 'pixel-farm-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

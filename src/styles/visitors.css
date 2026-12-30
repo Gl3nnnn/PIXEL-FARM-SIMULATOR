@@ -1,0 +1,237 @@
+/* ------------------------------------------------------- farm visitors (People)
+ *
+ * The visitors panel was a flat stack of identical text blocks, so five people
+ * read as one wall. Each visitor now has a portrait tile, a heart row and their
+ * own status lines, and the summary at the top answers "who is here?" at a
+ * glance instead of hiding it in a paragraph.
+ */
+
+.friendship-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 2px solid #cdb488;
+  background:
+    radial-gradient(circle at 12% 10%, rgba(255, 252, 232, 0.95), transparent 55%),
+    linear-gradient(180deg, #f8efd6 0%, #edddb4 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.friendship-heading h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  color: #35502a;
+}
+
+.friendship-heading .hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #6a5636;
+}
+
+.friendship-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.friendship-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border: 2px solid #d8c49a;
+  border-radius: 7px;
+  background: #fffaf0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.friendship-stat strong {
+  font-size: 15px;
+  line-height: 1.1;
+  color: #4a3319;
+}
+
+.friendship-stat .hint {
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #8a7550;
+}
+
+/* ---- visitor cards ------------------------------------------------------ */
+
+.npc-card {
+  position: relative;
+  padding: 10px 11px;
+  border-radius: 8px;
+  border: 2px solid #d0b98b;
+  background: var(--parchment-2, #fbf1d8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.npc-card.is-here {
+  border-color: #8aac6a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 0 3px rgba(138, 172, 106, 0.16);
+}
+
+.npc-card.is-birthday {
+  border-color: #d6a93d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 0 3px rgba(214, 169, 61, 0.2);
+}
+
+/* A small flag so a visiting neighbour is findable while scrolling. */
+.npc-card.is-here::before {
+  content: 'HERE';
+  position: absolute;
+  top: -1px;
+  right: 10px;
+  padding: 1px 6px 2px;
+  border: 2px solid #6f9450;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  background: #b7d494;
+  color: #2f4a1c;
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+
+.npc-card.is-birthday::before {
+  content: 'BIRTHDAY';
+  border-color: #a9852e;
+  background: #f3d57a;
+  color: #4d3904;
+}
+
+.npc-card.is-here.is-birthday::before {
+  content: 'BIRTHDAY';
+}
+
+/* ---- portrait tile ------------------------------------------------------ */
+
+.npc-portrait {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 2px solid #b89a64;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(255, 252, 232, 0.98), transparent 62%),
+    linear-gradient(180deg, #cfe3d2 0%, #aac7b0 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.34),
+    0 2px 0 rgba(74, 47, 24, 0.14);
+  overflow: hidden;
+}
+
+.npc-portrait-face {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  text-align: center;
+  font-size: 19px;
+  font-weight: bold;
+  line-height: 1;
+  color: #fffaf0;
+  text-shadow:
+    0 2px 0 var(--npc-hair, #4a3319),
+    0 0 4px rgba(58, 43, 24, 0.35);
+}
+
+.npc-portrait::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  left: 6px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(58, 43, 24, 0.16);
+}
+
+.npc-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.npc-name-row strong {
+  font-size: 13px;
+  color: #4a3319;
+}
+
+.npc-name-row .hint {
+  font-size: 9.5px;
+  color: #8a7550;
+}
+
+/* ---- hearts ------------------------------------------------------------- */
+
+.npc-heart-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.npc-hearts {
+  display: flex;
+  gap: 3px;
+}
+
+.npc-heart {
+  width: 11px;
+  height: 10px;
+  background: #ded0b2;
+  box-shadow: inset 0 -1px 0 rgba(120, 98, 66, 0.28);
+  clip-path: polygon(50% 100%, 0 38%, 8% 12%, 30% 0, 50% 14%, 70% 0, 92% 12%, 100% 38%);
+}
+
+.npc-heart.is-full {
+  background: linear-gradient(180deg, #f0806a, #cf4a3a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.npc-heart-label {
+  font-size: 10px;
+  font-weight: bold;
+  color: #6a5636;
+}
+
+.npc-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+@media (max-width: 640px) {
+  .friendship-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .npc-portrait {
+    width: 34px;
+    height: 34px;
+  }
+
+  .npc-portrait-face {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npc-card {
+    transition: none;
+  }
+}

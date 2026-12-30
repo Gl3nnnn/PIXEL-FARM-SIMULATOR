@@ -18,9 +18,10 @@ body.visiting-neighbour canvas {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px 8px;
+  gap: 5px;
+  padding: 8px 12px 10px;
   pointer-events: none;
+  background: linear-gradient(180deg, rgba(24, 36, 22, 0.5), rgba(24, 36, 22, 0));
   font-family: 'Fredoka', 'Inter', system-ui, sans-serif;
 }
 
@@ -94,6 +95,52 @@ body.visiting-neighbour canvas {
   color: #3c2a18;
   background: rgba(255, 250, 240, 0.9);
   box-shadow: 0 2px 0 rgba(205, 184, 148, 0.8);
+}
+
+.neighbour-hud-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8a7350;
+}
+
+.neighbour-hud-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: min(720px, 100%);
+}
+
+.neighbour-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4a3720;
+  background: linear-gradient(180deg, #fff7e6, #f0e0c2);
+  box-shadow:
+    0 2px 0 #cdb894,
+    0 4px 10px rgba(60, 42, 24, 0.16);
+  white-space: nowrap;
+}
+
+.neighbour-pill.ready {
+  color: #2f5c1f;
+  background: linear-gradient(180deg, #eafbd8, #cdeeb2);
+  box-shadow:
+    0 2px 0 #9ec47f,
+    0 4px 10px rgba(60, 42, 24, 0.16);
+}
+
+.neighbour-pill.crops {
+  font-weight: 600;
+  color: #6a5336;
+  background: linear-gradient(180deg, #fffaf0, #f5ead4);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .neighbour-toast {
@@ -172,6 +219,19 @@ body.visiting-neighbour canvas {
   .neighbour-hud-hint {
     font-size: 11px;
     padding: 4px 9px;
+  }
+
+  .neighbour-hud-kicker {
+    font-size: 9px;
+  }
+
+  .neighbour-pill {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+
+  .neighbour-pill.crops {
+    display: none;
   }
 
   .neighbour-toast {

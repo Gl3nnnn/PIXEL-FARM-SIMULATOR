@@ -25,12 +25,14 @@ import './styles/morning-report.css';
 // The save chip is anchored to the measured bar height, so it must come after
 // the HUD layers that position the bar.
 import './styles/save-chip.css';
+import './styles/update-banner.css';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
 import { GameScene } from './game/scenes/GameScene';
 import { NeighbourScene } from './game/scenes/NeighbourScene';
 import { audio } from './systems/audio';
 import { captureInstallPrompt, watchForUpdate } from './systems/pwa';
+import { announceUpdates } from './systems/updateBanner';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -59,25 +61,101 @@ function hideBootScreen(): void {
   const boot = document.getElementById('boot-screen');
   if (!boot) return;
   boot.classList.add('boot-done');
-  window.setTimeout(() => boot.remove(), 450);
+  window.setTimeout(() => boot.remove(), 500);
+}
+
+/**
+ * The loading screen reports real work, not a decorative animation: the bar
+ * only moves when a stage has actually finished, so a slow phone shows a slow
+ * bar instead of a full one that has clearly done nothing.
+ */
+const TIPS = [
+  'Walk with WASD or the arrow keys. Tap a field with the hoe to till it.',
+  'Press G to harvest every ripe crop within reach.',
+  'Press E to collect eggs, milk and wool from nearby animals.',
+  'Press F to fill every trough on the farm at once.',
+  'Press R to harvest your current field in one go.',
+  'Press H to walk straight back to the farmhouse.',
+  'Press P to hide or show the corner map.',
+  'Press Escape at any time to pause, or ? to open help.',
+  'Your farm saves to this device as you play, so you can close the tab any time.'
+];
+
+let bootStage = 0;
+let bootStuck = 0;
+let tipTimer = 0;
+
+function setBoot(percent: number, label: string): void {
+  bootStage = Math.max(bootStage, percent);
+  const bar = document.querySelector<HTMLElement>('#boot-screen .boot-bar');
+  const fill = document.querySelector<HTMLElement>('#boot-screen .boot-fill');
+  const pct = document.querySelector<HTMLElement>('#boot-screen .boot-pct');
+  const step = document.querySelector<HTMLElement>('#boot-screen .boot-step');
+  if (fill) fill.style.width = `${bootStage}%`;
+  if (pct) pct.textContent = `${bootStage}%`;
+  if (step) step.textContent = label;
+  if (bar) bar.setAttribute('aria-valuenow', String(bootStage));
+}
+
+function startBootTips(): void {
+  const hint = document.querySelector<HTMLElement>('#boot-screen .boot-hint');
+  if (!hint) return;
+  let index = 0;
+  tipTimer = window.setInterval(() => {
+    index = (index + 1) % TIPS.length;
+    hint.classList.add('boot-fading');
+    window.setTimeout(() => {
+      hint.textContent = TIPS[index] ?? '';
+      hint.classList.remove('boot-fading');
+    }, 300);
+  }, 2600);
+}
+
+function stopBootTips(): void {
+  if (tipTimer) window.clearInterval(tipTimer);
+  tipTimer = 0;
+  if (bootStuck) window.clearTimeout(bootStuck);
+  bootStuck = 0;
+}
+
+function finishBoot(): void {
+  stopBootTips();
+  setBoot(100, 'Ready');
+  // Let the bar visibly reach the end before the screen fades.
+  window.setTimeout(hideBootScreen, 260);
 }
 
 function showFatal(message: string): void {
+  stopBootTips();
   const boot = document.getElementById('boot-screen');
   if (!boot) return;
   const hint = boot.querySelector('.boot-hint');
   if (hint) {
     hint.textContent = message;
+    hint.classList.remove('boot-fading');
     hint.classList.add('boot-error');
   }
-  const bar = boot.querySelector('.boot-bar');
-  if (bar) bar.remove();
+  boot.querySelector('.boot-bar')?.closest('.boot-bar')?.remove();
+  boot.querySelector('.boot-meta')?.remove();
 }
+
+// The menu is mounted asynchronously by MenuScene; it announces itself so the
+// loading screen can finish exactly when the player can actually click.
+window.addEventListener('pfs:menu-ready', finishBoot, { once: true });
+
+startBootTips();
+setBoot(10, 'Unpacking the toolbox');
+
+void document.fonts.ready.then(() => setBoot(38, 'Sharpening the pixels'));
 
 try {
   const game = new Phaser.Game(config);
-  game.events.once(Phaser.Core.Events.READY, hideBootScreen);
-  window.setTimeout(hideBootScreen, 8000);
+  game.events.once(Phaser.Core.Events.READY, () => {
+    setBoot(72, 'Planting the seeds');
+  });
+  // If the menu never announces itself the player is not left staring at a
+  // stalled bar: the screen clears anyway, and "no menu" is obvious on its own.
+  bootStuck = window.setTimeout(finishBoot, 12000);
   if (import.meta.env.DEV) {
     (window as unknown as { __farmGame?: Phaser.Game }).__farmGame = game;
   }
@@ -134,7 +212,10 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
-      .then((reg) => watchForUpdate(reg))
+      .then((reg) => {
+        watchForUpdate(reg);
+        announceUpdates(reg);
+      })
       .catch(() => {
         /* offline support is a bonus, never a blocker */
       });

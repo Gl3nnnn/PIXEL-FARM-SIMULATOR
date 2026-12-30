@@ -128,6 +128,8 @@ export class GameScene extends Phaser.Scene {
   private plotDecor: Array<Phaser.GameObjects.GameObject> = [];
   /** Price tags on locked plots: shown only when the farmer walks close. */
   private plotLabels: Phaser.GameObjects.Text[] = [];
+  /** Wooden boards behind each price tag, faded in step with their label. */
+  private plotSigns: Phaser.GameObjects.Image[] = [];
   private festivalDecor: Phaser.GameObjects.GameObject[] = [];
   private tileVisuals = new Map<string, TileVisual>();
   private buildingSprites = new Map<string, Phaser.GameObjects.Image>();
@@ -275,11 +277,18 @@ export class GameScene extends Phaser.Scene {
     const saveIfHidden = (): void => {
       if (document.visibilityState === 'hidden') void this.saveGame();
     };
+    // The update banner asks for this right before a new version takes over,
+    // so nothing played in the last few minutes is lost in the reload.
+    const saveBeforeUpdate = (): void => {
+      void this.saveGame();
+    };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.unsubs.push(() => window.removeEventListener('pagehide', save));
     this.unsubs.push(() => document.removeEventListener('visibilitychange', saveIfHidden));
+    this.unsubs.push(() => window.removeEventListener('pfs:before-update', saveBeforeUpdate));
     window.addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', saveIfHidden);
+    window.addEventListener('pfs:before-update', saveBeforeUpdate);
 
     void this.saveGame(true);
   }
@@ -968,25 +977,66 @@ export class GameScene extends Phaser.Scene {
         this.plotDecor.push(post);
       }
       if (!locked) continue;
+      const affordable = state.coins >= plot.cost;
+      const cx = plot.x * TILE + (plot.w * TILE) / 2;
+      const cy = plot.y * TILE + (plot.h * TILE) / 2;
+
+      // A real board on a post, so the price looks planted in the field.
+      // Depth sits above the weather and night wash: a sign you cannot read
+      // after dark is worse than no sign at all.
       const label = this.add
-        .text(plot.x * TILE + (plot.w * TILE) / 2, plot.y * TILE + (plot.h * TILE) / 2, `${plot.name}\n${plot.cost} coins`, {
+        .text(cx, cy - 40, `${plot.name}\n${plot.cost} coins to buy`, {
           fontFamily: '"Fredoka Variable", "Trebuchet MS", sans-serif',
-          fontSize: '14px',
+          fontSize: '13px',
           color: '#4a3319',
-          backgroundColor: '#fdf3dc',
-          padding: { x: 12, y: 8 },
           align: 'center',
-          lineSpacing: 3
+          lineSpacing: 2
         })
         .setOrigin(0.5)
-        .setDepth(700)
+        .setDepth(949)
         // Only the field you are standing near shows its price: a wall of
         // pricetags over every locked plot hid the farm behind it.
-        .setAlpha(0)
-        .setShadow(0, 2, 'rgba(74, 51, 25, 0.45)', 3, true, true);
+        .setAlpha(0);
+
+      // The board is stretched to the words, so a long field name is never
+      // sliced off at the sign's edge.
+      const sign = this.add
+        .image(cx, cy + 26, 'plot_sign')
+        .setOrigin(0.5, 1)
+        .setDisplaySize(Math.max(96, label.width + 26), 88)
+        .setDepth(948)
+        .setAlpha(0);
+      sign.setData('plotId', plot.id);
+      this.plotSigns.push(sign);
+      this.plotDecor.push(sign);
+
       label.setData('plotId', plot.id);
       this.plotLabels.push(label);
       this.plotDecor.push(label);
+
+      // The sign is the button: clicking the price buys the field, so nobody
+      // has to guess that E works standing inside a locked plot.
+      const prompt = this.add
+        .text(cx, cy + 32, affordable ? 'Click to buy' : 'Need more coins', {
+          fontFamily: '"Fredoka Variable", "Trebuchet MS", sans-serif',
+          fontSize: '12px',
+          color: affordable ? '#2f6b2f' : '#8a3b2a',
+          backgroundColor: '#fff8e6',
+          padding: { x: 6, y: 3 }
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(949)
+        .setAlpha(0);
+      prompt.setData('plotId', plot.id);
+      label.setData('prompt', prompt);
+      sign.setData('prompt', prompt);
+      this.plotLabels.push(prompt);
+      this.plotDecor.push(prompt);
+
+      label.setInteractive({ useHandCursor: true });
+      label.on('pointerup', () => this.buyPlot(plot.id));
+      sign.setInteractive({ useHandCursor: true });
+      sign.on('pointerup', () => this.buyPlot(plot.id));
     }
   }
 
@@ -1504,6 +1554,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private performTileAction(x: number, y: number): void {
+    // A locked field answers to E anywhere inside it, not just on its gate:
+    // the whole plot is the target, so no one has to hunt for a click spot.
+    const plotHere = plotIndexAt(x, y);
+    if (plotHere >= 0) {
+      const plot = PLOTS[plotHere];
+      if (plot && plot.id >= this.state.data.unlockedPlots) {
+        this.buyPlot(plot.id);
+        return;
+      }
+    }
     if (!this.state.isWithinInteraction(x, y)) {
       this.ui.notify('Move closer to work that tile.', 'error');
       audio.play('error');
@@ -1639,6 +1699,36 @@ export class GameScene extends Phaser.Scene {
         }
         this.refreshTile(xx, yy);
       }
+    }
+  }
+
+  /**
+   * Buys the next field in order. Locked plots are bought one at a time, so the
+   * only plot that can ever be bought is the one the state calls next: asking
+   * for a later plot returns the same answer as walking up to it.
+   */
+  private buyPlot(plotId: number): void {
+    if (this.state.paused || this.sleeping) return;
+    const plot = PLOTS[plotId];
+    if (!plot) return;
+    const next = this.state.nextPlot();
+    if (!next || next.id !== plotId) {
+      this.ui.notify(`${next ? next.name : 'The next field'} is the one for sale.`, 'info');
+      return;
+    }
+    const result = this.state.expandLand();
+    if (result.ok) {
+      audio.play('level');
+      this.ui.notify(result.message ?? `${plot.name} unlocked!`, 'reward');
+      this.spawnActionParticles(
+        plot.x + Math.floor(plot.w / 2),
+        plot.y + Math.floor(plot.h / 2),
+        'sparkle'
+      );
+      void this.saveGame();
+    } else {
+      audio.play('error');
+      this.ui.notify(result.message ?? `Need ${plot.cost} coins for ${plot.name}.`, 'error');
     }
   }
 
@@ -3204,6 +3294,26 @@ export class GameScene extends Phaser.Scene {
       const dy = Math.max(plot.y - feet.y, 0, feet.y - (plot.y + plot.h - 1));
       const near = Math.max(dx, dy) <= 3;
       const target = near ? 0.96 : 0;
+      // The board, its words and the hint all fade together.
+      const sign = this.plotSigns.find((s) => s.getData('plotId') === label.getData('plotId'));
+      if (sign && Math.abs(sign.alpha - target) >= 0.01) {
+        this.tweens.add({ targets: sign, alpha: target, duration: 160, ease: 'Sine.out' });
+      }
+      const prompt = label.getData('prompt') as Phaser.GameObjects.Text | undefined;
+      if (prompt) {
+        if (Math.abs(prompt.alpha - target) >= 0.01) {
+          this.tweens.add({ targets: prompt, alpha: target, duration: 160, ease: 'Sine.out' });
+        }
+        // Clicking is the pointer, E is the keyboard: the hint names whichever
+        // one can actually be used right now.
+        const wanted = this.state.data.coins >= (PLOTS[label.getData('plotId')]?.cost ?? Infinity)
+          ? 'Click to buy · or press E'
+          : 'Need more coins';
+        if (prompt.text !== wanted) prompt.setText(wanted);
+        prompt.setColor(
+          this.state.data.coins >= (PLOTS[label.getData('plotId')]?.cost ?? Infinity) ? '#2f6b2f' : '#8a3b2a'
+        );
+      }
       if (Math.abs(label.alpha - target) < 0.01) continue;
       this.tweens.add({
         targets: label,

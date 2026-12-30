@@ -25,7 +25,9 @@ export class MenuScene extends Phaser.Scene {
       onStart: (slot, mode) => this.handleStart(slot, mode)
     });
     void this.menu.mount().then(() => {
-      document.getElementById('loading-screen')?.remove();
+      // Tells the loading screen the title menu is clickable, so it fades at
+      // exactly the right moment instead of guessing with a timer.
+      window.dispatchEvent(new CustomEvent('pfs:menu-ready'));
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize);

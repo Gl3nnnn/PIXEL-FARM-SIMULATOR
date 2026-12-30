@@ -1,0 +1,172 @@
+/* -------------------------------------------------------- update banner
+ *
+ * Announces a waiting new version by itself, so an old cached build can no
+ * longer be played for days while every fix looks broken on screen.
+ *
+ * It sits at the top centre, but respects the measured HUD height so it never
+ * covers the menu buttons, and it drops to the bottom above the hotbar on
+ * phones where the top of the screen is already busy.
+ */
+
+.update-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translate(-50%, -140%);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 8px 10px 8px 12px;
+  border: 2px solid #6b4a2a;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fdf3d4, #f2e2b6);
+  color: #4a3520;
+  box-shadow:
+    0 0 0 2px rgba(255, 246, 214, 0.55) inset,
+    0 6px 16px rgba(24, 18, 8, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 200ms ease;
+  font-family: 'Fredoka Variable', 'Trebuchet MS', system-ui, sans-serif;
+}
+
+.update-banner.visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.update-banner-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #8ecf62, #4f9b34);
+  color: #fffbe6;
+  font-size: 13px;
+  box-shadow: 0 0 0 2px #3f7a28 inset;
+}
+
+.update-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.update-banner-text strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-banner-text span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #7a5f3a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-banner-btn {
+  flex: none;
+  padding: 6px 12px;
+  border: 2px solid #3f7a28;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #8ecf62, #4f9b34);
+  color: #fffbe6;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.35) inset,
+    0 2px 0 #2f5c1c;
+  transition: transform 80ms ease, filter 120ms ease;
+}
+
+.update-banner-btn:hover {
+  filter: brightness(1.06);
+}
+
+.update-banner-btn:active {
+  transform: translateY(1px);
+}
+
+.update-banner-btn:disabled {
+  cursor: default;
+  filter: saturate(0.5) brightness(0.98);
+}
+
+.update-banner-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid rgba(107, 74, 42, 0.45);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #6b4a2a;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.update-banner-close:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* In the farm the menu bar already owns the top of the screen, so the notice
+   hangs just under it using the height the HUD measures for itself. */
+.hud ~ .update-banner,
+.update-banner.below-hud {
+  top: calc(
+    var(--hud-pad, 10px) + env(safe-area-inset-top, 0px) + var(--hud-top-h, 96px) + 8px
+  );
+}
+
+/* Phones: bottom of the screen, above the hotbar, where nothing else lives. */
+@media (max-width: 760px) {
+  .update-banner {
+    top: auto;
+    bottom: calc(var(--hud-slot, 46px) + 58px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 140%);
+    gap: 8px;
+    padding: 7px 8px 7px 10px;
+  }
+
+  .update-banner.visible {
+    transform: translate(-50%, 0);
+  }
+
+  .update-banner-text strong {
+    font-size: 11.5px;
+  }
+
+  .update-banner-text span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-banner {
+    transition: opacity 150ms ease;
+    transform: translate(-50%, 0);
+    top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+
+  .update-banner:not(.visible) {
+    opacity: 0;
+  }
+}

@@ -8,6 +8,7 @@ import {
 import type { NeighbourFarmDef, NeighbourGardenState, Season } from '../../types';
 import { audio } from '../../systems/audio';
 import { clamp } from '../../systems/util';
+import { buildingTexture } from '../textures';
 
 /*
  * A neighbour's farm, walked through in person.
@@ -19,14 +20,25 @@ import { clamp } from '../../systems/util';
  * left.
  */
 
-const MAP_W = 18;
-const MAP_H = 13;
+const MAP_W = 24;
+const MAP_H = 17;
+
+/** Where the road runs, and where you come in from the valley. */
+const ROAD_X = 13;
+const GATE_X = 13;
+
+/** The pond, so ground, banks and reeds all agree on where the water is. */
+const POND = { x: 18, y: 11, w: 6, h: 6 };
 
 /**
  * The full-size farm you actually walk on. The mini-map in the panel is a
  * smaller sketch; this is the same valley drawn at walking scale.
+ *
+ * The seed comes from the farmer, so Hazel's farm and Bram's are laid out
+ * differently: the orchard sits in a different corner, the road bends a
+ * little further, and each one keeps a different second building.
  */
-function buildFarmMap(): NeighbourCell[][] {
+function buildFarmMap(seed: number): NeighbourCell[][] {
   const cells: NeighbourCell[][] = [];
   for (let y = 0; y < MAP_H; y++) {
     const row: NeighbourCell[] = [];
@@ -34,20 +46,37 @@ function buildFarmMap(): NeighbourCell[][] {
     cells.push(row);
   }
 
-  // The road runs straight up the middle from the gate.
-  for (let y = 0; y < MAP_H; y++) cells[y][8] = 'path';
-  // A spur that leads across to the beds.
-  for (let x = 3; x <= 8; x++) cells[10][x] = 'path';
+  const set = (x: number, y: number, cell: NeighbourCell): void => {
+    if (cells[y]?.[x] === undefined) return;
+    cells[y][x] = cell;
+  };
 
-  // Houses at the top, either side of the road.
-  for (let y = 0; y <= 2; y++) {
-    for (let x = 2; x <= 4; x++) cells[y][x] = 'building';
-    for (let x = 12; x <= 14; x++) cells[y][x] = 'building';
+  // The road comes in at the gate and runs up to the houses.
+  for (let y = 4; y < MAP_H; y++) {
+    set(ROAD_X, y, 'path');
+    set(ROAD_X + 1, y, 'path');
   }
+  // A street across the front of the houses.
+  for (let x = 3; x <= 21; x++) set(x, 4, 'path');
+  // A spur that turns off towards the garden beds.
+  for (let x = 6; x <= ROAD_X; x++) set(x, 5, 'path');
+  // A short spur out to the animal pen.
+  for (let x = ROAD_X + 1; x <= 16; x++) set(x, 8, 'path');
 
-  // The pond in the bottom right corner.
-  for (let y = 10; y < MAP_H; y++) {
-    for (let x = 14; x < MAP_W; x++) cells[y][x] = 'water';
+  // Farmhouse on the left of the street, barn on the right.
+  for (let y = 1; y <= 3; y++) {
+    for (let x = 2; x <= 5; x++) set(x, y, 'building');
+    for (let x = 18; x <= 21; x++) set(x, y, 'building');
+  }
+  // The second building differs by farm: 0 keeps a greenhouse, 1 a well, 2 a shed.
+  const extra = Math.abs(seed) % 3;
+  if (extra === 0) for (let y = 1; y <= 2; y++) for (let x = 8; x <= 10; x++) set(x, y, 'building');
+  else if (extra === 1) for (let y = 1; y <= 2; y++) for (let x = 9; x <= 10; x++) set(x, y, 'building');
+  else for (let y = 1; y <= 2; y++) for (let x = 8; x <= 9; x++) set(x, y, 'building');
+
+  // The pond keeps the south-east corner.
+  for (let y = POND.y; y < POND.y + POND.h; y++) {
+    for (let x = POND.x; x < POND.x + POND.w; x++) set(x, y, 'water');
   }
 
   return cells;
@@ -112,7 +141,7 @@ export class NeighbourScene extends Phaser.Scene {
   init(data: NeighbourSceneData): void {
     this.payload = data;
     this.def = data.def;
-    this.cells = buildFarmMap();
+    this.cells = buildFarmMap(this.def.seed);
     this.farmerTalked = false;
     this.interactions = [];
     this.walkTarget = null;
@@ -183,7 +212,7 @@ export class NeighbourScene extends Phaser.Scene {
             .image(px, py, 'water0')
             .setOrigin(0)
             .setScale(2)
-            .setDepth(1)
+            .setDepth(-1)
             .setName('pond water');
           water.setData('frame', 0);
           this.drawBank(water, x, y, edge);
@@ -225,28 +254,35 @@ export class NeighbourScene extends Phaser.Scene {
 
         if (cell === 'building') continue;
 
-        const grassKey = this.grassTiles[(x * 7 + y * 13) % 3];
-        this.add.image(px, py, grassKey).setOrigin(0).setScale(2).setDepth(0).setAlpha(0.35);
+        // The base field texture already carries the grass; a per-tile overlay
+        // here turned the whole farm into a visible checkerboard, so the only
+        // grass variety now comes from flowers, tufts and pebbles below.
 
-        if (roll % 29 === 0) {
+        if (roll % 23 === 0) {
           this.add
             .image(px + 8, py + 9, `flower_${roll % 4}`)
             .setScale(1.7)
             .setDepth(3)
             .setAlpha(0.9);
-        } else if (roll % 19 === 0) {
+        } else if (roll % 13 === 0) {
           this.add
             .image(px + 10, py + 12, 'tuft')
             .setScale(1.6)
             .setDepth(3)
-            .setAlpha(0.75);
+            .setAlpha(0.8);
+        } else if (roll % 31 === 0) {
+          this.add
+            .image(px + 14, py + 16, 'pebble_' + (roll % 2))
+            .setScale(1.3)
+            .setDepth(3)
+            .setAlpha(0.85);
         }
       }
     }
 
-    // A white picket fence around the whole farm, with a gap for the gate.
+    // A timber fence around the whole farm, with a gap for the gate.
     for (let x = 0; x < MAP_W; x++) {
-      if (x !== 8) {
+      if (x !== GATE_X) {
         this.add.image(x * TILE, -2, 'fence').setOrigin(0, 1).setScale(2).setDepth(-2);
         this.add
           .image(x * TILE, MAP_H * TILE - 2, 'fence')
@@ -256,15 +292,15 @@ export class NeighbourScene extends Phaser.Scene {
       }
     }
     for (let y = 0; y < MAP_H; y++) {
-      this.add.image(-2, y * TILE, 'fence').setOrigin(0, 0).setScale(2).setDepth(y * TILE + 40);
+      this.add.image(-2, y * TILE, 'b_fence_v').setOrigin(0, 0).setScale(2).setDepth(y * TILE + 40);
       this.add
-        .image(MAP_W * TILE - 2, y * TILE, 'fence')
+        .image(MAP_W * TILE - 2, y * TILE, 'b_fence_v')
         .setOrigin(0, 0)
         .setScale(2)
         .setDepth(y * TILE + 40);
     }
     this.add
-      .image(8 * TILE, -2, 'fence_gate_post')
+      .image(GATE_X * TILE, -2, 'fence_gate_post')
       .setOrigin(0, 0)
       .setScale(2)
       .setDepth(40);
@@ -292,48 +328,186 @@ export class NeighbourScene extends Phaser.Scene {
   // ----------------------------------------------------------------- scenery
 
   private buildScenery(): void {
-    // Farmhouse and barn, drawn from the game's own building art.
-    this.placeBuilding(2, 1, 'b_farmhouse');
-    this.placeBuilding(14, 1, 'b_barn');
+    // The farmhouse and barn, from the game's own building art.
+    this.placeBuilding(2, 1, buildingTexture('farmhouse'));
+    this.placeBuilding(18, 1, buildingTexture('barn'));
 
-    // Trees around the edges, away from the paths.
+    // Each farmer keeps a different third building, so the farms differ.
+    const extra = Math.abs(this.def.seed) % 3;
+    if (extra === 0) this.placeBuilding(8, 1, buildingTexture('greenhouse'));
+    else if (extra === 1) this.placeBuilding(9, 1, buildingTexture('well'));
+    else this.placeBuilding(8, 1, buildingTexture('shed'));
+
+    this.buildOrchard();
+    this.buildPens();
+    this.buildProps();
+    this.buildFlowers();
+    this.buildSkyLife();
+
+    // Hedges along the back wall for depth.
+    for (let x = 2; x < MAP_W - 2; x += 1) {
+      if (this.cells[0]?.[x] !== 'grass') continue;
+      this.add
+        .image(x * TILE, TILE + 6, 'bush')
+        .setOrigin(0, 1)
+        .setScale(1.7)
+        .setAlpha(0.95)
+        .setDepth(TILE + 8);
+    }
+  }
+
+  /** A fruit orchard in one corner, positioned differently on each farm. */
+  private buildOrchard(): void {
     const spots: Array<[number, number]> = [
-      [1, 4],
-      [1, 9],
-      [16, 5],
-      [16, 9],
-      [4, 11],
-      [12, 11],
-      [7, 1],
-      [10, 1]
+      [3, 13],
+      [5, 13],
+      [7, 13],
+      [3, 15],
+      [5, 15],
+      [7, 15],
+      [10, 14],
+      [10, 16]
     ];
-    for (const [x, y] of spots) {
-      if (this.cells[y]?.[x] !== 'grass') continue;
-      const shadow = this.add
+    const offset = Math.abs(this.def.seed) % 2;
+    for (const [bx, by] of spots) {
+      const x = offset === 0 ? bx : bx + 9;
+      const y = by;
+      if (!this.isWalkable(x, y)) continue;
+      this.add
         .image(x * TILE + TILE / 2, y * TILE + TILE - 2, 'shadow_soft')
-        .setScale(0.8)
-        .setAlpha(0.55)
+        .setScale(0.85)
+        .setAlpha(0.5)
         .setDepth(1);
-      shadow.setName('tree shadow');
       const tree = this.add
         .image(x * TILE + TILE / 2, y * TILE + TILE, `tree_${this.payload.season}`)
         .setOrigin(0.5, 1)
         .setScale(2.1)
         .setDepth(y * TILE + TILE);
-      tree.setName('tree');
+      const delay = ((x * 37 + y * 19) % 900) + 2600;
       this.tweens.add({
         targets: tree,
-        angle: { from: -0.8, to: 0.8 },
-        duration: 3200 + ((x * 37 + y * 19) % 900),
+        angle: { from: -1.1, to: 1.1 },
+        duration: delay,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.inOut'
       });
+      // A few windfalls on the grass below.
+      if ((x + y) % 3 === 0) {
+        this.add
+          .image(x * TILE + TILE / 2 + 5, y * TILE + TILE - 3, 'pebble_0')
+          .setTint(0xd8543a)
+          .setScale(1.2)
+          .setDepth(y * TILE + TILE - 2);
+      }
+    }
+  }
+
+  /** Fenced pens so the animals look kept rather than loose. */
+  private buildPens(): void {
+    const pens: Array<{ x1: number; y1: number; x2: number; y2: number }> = [
+      { x1: 15, y1: 9, x2: 17, y2: 11 }
+    ];
+    for (const pen of pens) {
+      for (let x = pen.x1; x <= pen.x2; x++) {
+        for (let y = pen.y1; y <= pen.y2; y++) {
+          const edgeX = x === pen.x1 || x === pen.x2;
+          const edgeY = y === pen.y1 || y === pen.y2;
+          if (!edgeX && !edgeY) continue;
+          if (this.cells[y]?.[x] === 'water') continue;
+          const key = edgeY ? 'b_fence' : 'b_fence_v';
+          if (!this.textures.exists(key)) continue;
+          this.add
+            .image(x * TILE, (y + 1) * TILE - 2, key)
+            .setOrigin(0, 1)
+            .setScale(2)
+            .setDepth((y + 1) * TILE);
+        }
+      }
+    }
+  }
+
+  /** Barrels, crates, water butts and a scarecrow, so the yard feels lived in. */
+  private buildProps(): void {
+    const props: Array<{ x: number; y: number; key: string; scale: number; tint?: number }> = [
+      { x: 7, y: 3, key: 'rock', scale: 1.6 },
+      { x: 16, y: 3, key: 'rock', scale: 1.4 },
+      { x: 6, y: 6, key: 'dirt_patch', scale: 2, tint: 0xc9a878 },
+      { x: 12, y: 6, key: 'soil', scale: 1.8 },
+      { x: 14, y: 10, key: 'bush', scale: 1.5 },
+      { x: 2, y: 8, key: 'bush', scale: 1.6 },
+      { x: 2, y: 11, key: 'rock', scale: 1.8 },
+      { x: 21, y: 8, key: 'bush', scale: 1.4 },
+      { x: 22, y: 12, key: 'reed', scale: 2 },
+      { x: 11, y: 12, key: 'pebble_0', scale: 1.4 },
+      { x: 10, y: 9, key: 'pebble_1', scale: 1.3 }
+    ];
+    for (const prop of props) {
+      if (!this.textures.exists(prop.key)) continue;
+      if (!this.isWalkable(prop.x, prop.y)) continue;
+      const img = this.add
+        .image(prop.x * TILE + TILE / 2, prop.y * TILE + TILE - 4, prop.key)
+        .setOrigin(0.5, 1)
+        .setScale(prop.scale)
+        .setDepth(prop.y * TILE + TILE);
+      if (prop.tint !== undefined) img.setTint(prop.tint);
     }
 
-    // Hedges and small bushes for depth.
-    for (let x = 3; x < 15; x += 4) {
-      this.add.image(x * TILE, 11 * TILE, 'bush').setOrigin(0, 1).setScale(1.9).setDepth(11 * TILE + TILE);
+    // A scarecrow stands at the corner of the beds, made from the farm's own art.
+    this.add
+      .image(11 * TILE + TILE / 2, 7 * TILE + TILE - 2, 'bush')
+      .setOrigin(0.5, 1)
+      .setScale(1.2)
+      .setTint(0xd8c8a8)
+      .setDepth(7 * TILE + TILE);
+    this.add
+      .image(11 * TILE + TILE / 2, 7 * TILE + 4, 'pebble_1')
+      .setTint(0xf0d060)
+      .setScale(1.6)
+      .setDepth(7 * TILE + TILE + 2);
+  }
+
+  /** Wildflowers scattered through the grass. */
+  private buildFlowers(): void {
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        if (this.cells[y]?.[x] !== 'grass') continue;
+        const roll = (x * 41 + y * 71) % 100;
+        if (roll > 17) continue;
+        if (!this.textures.exists(`flower_${roll % 4}`)) continue;
+        this.add
+          .image(x * TILE + 9 + (roll % 12), y * TILE + 12 + (roll % 9), `flower_${roll % 4}`)
+          .setScale(1.7)
+          .setDepth(3)
+          .setAlpha(0.92);
+      }
+    }
+  }
+
+  /** Birds overhead, so the sky and the farm feel alive. */
+  private buildSkyLife(): void {
+    const birds: Array<{ y: number; dur: number; delay: number }> = [
+      { y: 60, dur: 17000, delay: 0 },
+      { y: 110, dur: 21000, delay: 3400 }
+    ];
+    for (const bird of birds) {
+      const img = this.add
+        .image(-20, bird.y, 'sparkle')
+        .setTint(0x3c3226)
+        .setScale(1.1)
+        .setAlpha(0.6)
+        .setDepth(9000);
+      this.tweens.add({
+        targets: img,
+        x: MAP_W * TILE + 40,
+        duration: bird.dur,
+        delay: bird.delay,
+        repeat: -1,
+        ease: 'Linear',
+        onRepeat: () => {
+          img.y = bird.y + Phaser.Math.Between(-16, 16);
+        }
+      });
     }
   }
 
@@ -362,8 +536,8 @@ export class NeighbourScene extends Phaser.Scene {
   }
 
   private buildFarmer(): void {
-    const x = 8 * TILE;
-    const y = 3 * TILE;
+    const x = (ROAD_X - 1) * TILE;
+    const y = 5 * TILE;
     this.farmer = this.add.sprite(x, y, this.spriteFor(`npc_${this.npcTextureId()}`)).setOrigin(0.5, 1).setScale(2);
     this.farmer.setDepth(y);
 
@@ -483,11 +657,12 @@ export class NeighbourScene extends Phaser.Scene {
       });
     }
 
-    // Friendly animals wander a pen on the right.
+    // Friendly animals wander a fenced pen on the right.
     const animals: Array<{ kind: 'hen' | 'sheep'; x: number; y: number }> = [
-      { kind: 'hen', x: 14, y: 6 },
-      { kind: 'hen', x: 15, y: 7 },
-      { kind: 'sheep', x: 13, y: 8 }
+      { kind: 'hen', x: 16, y: 10 },
+      { kind: 'hen', x: 16, y: 9 },
+      { kind: 'sheep', x: 15, y: 10 },
+      { kind: 'sheep', x: 17, y: 9 }
     ];
     for (const animal of animals) {
       const key =
@@ -580,7 +755,7 @@ export class NeighbourScene extends Phaser.Scene {
 
   private buildPlayer(): void {
     const sprite = this.add
-      .sprite(8 * TILE + TILE / 2, (MAP_H - 2) * TILE, 'player_down_0')
+      .sprite(GATE_X * TILE + TILE, (MAP_H - 1) * TILE, 'player_down_0')
       .setOrigin(0.5, 1)
       .setScale(2);
     sprite.setDepth(sprite.y);
@@ -885,13 +1060,22 @@ export class NeighbourScene extends Phaser.Scene {
   private buildHud(): void {
     const hud = document.createElement('div');
     hud.className = 'neighbour-hud';
+    const growing = neighbourGrowing(this.def).join(', ');
+    const left = this.payload.garden.beds.filter((bed) => bed.ripe && !bed.picked).length;
+    const fish = this.payload.garden.fishLeft;
     hud.innerHTML = `
       <div class="neighbour-hud-top">
-        <button class="neighbour-back" type="button">‹ Back to my farm</button>
+        <button class="neighbour-back" type="button">‹ My farm</button>
         <div class="neighbour-hud-name">
+          <span class="neighbour-hud-kicker">Visiting</span>
           <strong>${this.def.farmName}</strong>
           <span>${this.def.farmer} · ${this.def.specialty}</span>
         </div>
+      </div>
+      <div class="neighbour-hud-pills">
+        <span class="neighbour-pill ready">${left} ripe</span>
+        <span class="neighbour-pill">${fish} to catch</span>
+        <span class="neighbour-pill crops">${growing}</span>
       </div>
       <div class="neighbour-hud-hint">Click or tap to walk · <b>E</b> to use · <b>Esc</b> to leave</div>
     `;
