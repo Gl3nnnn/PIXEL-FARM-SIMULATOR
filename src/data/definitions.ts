@@ -415,7 +415,15 @@ export const SKIN_TONES = [
   '#f7d9bd',
   '#d19a6a',
   '#8a5535',
-  '#3e2416'
+  '#3e2416',
+  '#f2d7c2',
+  '#c47a52',
+  '#9a6a4a',
+  '#6b4228',
+  '#8a9a5a',
+  '#7a94b8',
+  '#b49ad0',
+  '#e0a0a8'
 ];
 export const HAIR_COLORS = [
   '#5a3a22',
@@ -426,7 +434,12 @@ export const HAIR_COLORS = [
   '#6a3a8a',
   '#d0d0d0',
   '#c85a7a',
-  '#4a7a8a'
+  '#4a7a8a',
+  '#f0e6d0',
+  '#8a4a6a',
+  '#2e4a6a',
+  '#b8b0a0',
+  '#6a7a3a'
 ];
 export const EYE_COLORS = [
   '#3a2a1a',
@@ -436,19 +449,67 @@ export const EYE_COLORS = [
   '#5a4a7a',
   '#2a2a3a',
   '#6a8a8a',
-  '#8a5a2a'
+  '#8a5a2a',
+  '#9a9aa8',
+  '#4a8a8a',
+  '#a86a4a'
 ];
-export const EYE_STYLES = ['Round', 'Bright', 'Sleepy', 'Wink'];
-export const FACE_DETAILS = ['None', 'Freckles', 'Blush', 'Scar', 'Vitiligo'];
-export const FACIAL_HAIR = ['None', 'Stubble', 'Mustache', 'Goatee', 'Full beard'];
+export const EYE_STYLES = ['Round', 'Bright', 'Sleepy', 'Wink', 'Sparkle', 'Calm'];
+export const FACE_DETAILS = [
+  'None',
+  'Freckles',
+  'Blush',
+  'Scar',
+  'Vitiligo',
+  'Mole',
+  'Dimples'
+];
+export const FACIAL_HAIR = ['None', 'Stubble', 'Mustache', 'Goatee', 'Full beard', 'Sideburns'];
 export const BUILDS = ['Slim', 'Average', 'Broad'];
-export const PRONOUNS = ['They/Them', 'She/Her', 'He/Him', 'She/They', 'He/They'];
+export const PRONOUNS = [
+  'They/Them',
+  'She/Her',
+  'He/Him',
+  'She/They',
+  'He/They',
+  'It/Its',
+  'Any'
+];
 export const OUTFIT_STYLES = ['Overalls', 'Apron', 'Vest', 'Tunic', 'Plain'];
 export const SHIRT_PATTERNS = ['Plain', 'Stripes', 'Check', 'Pocket', 'Star'];
-export const SHIRT_COLORS = ['#4f86c8', '#c85a4a', '#4a9a6a', '#c8a03a', '#8a5ac8', '#3a3a4a'];
-export const PANTS_COLORS = ['#3f6a4a', '#4a5a7a', '#6a4a3a', '#5a5a5a', '#6a5a2a', '#3a5a5a'];
-export const BOOT_COLORS = ['#5a4632', '#3a2a1a', '#6a3a2a', '#4a4a4a', '#7a5a3a'];
-export const HAT_COLORS = ['#d9b35a', '#b84a3a', '#3a6ab8', '#4a8a4a', '#e8e0d0', '#6a3a2a'];
+export const SHIRT_COLORS = [
+  '#4f86c8',
+  '#c85a4a',
+  '#4a9a6a',
+  '#c8a03a',
+  '#8a5ac8',
+  '#3a3a4a',
+  '#d9cdb0',
+  '#b06a8a',
+  '#5a8a8a',
+  '#8a6a3a'
+];
+export const PANTS_COLORS = [
+  '#3f6a4a',
+  '#4a5a7a',
+  '#6a4a3a',
+  '#5a5a5a',
+  '#6a5a2a',
+  '#3a5a5a',
+  '#7a6a5a',
+  '#4a3a5a'
+];
+export const BOOT_COLORS = ['#5a4632', '#3a2a1a', '#6a3a2a', '#4a4a4a', '#7a5a3a', '#2a3a4a'];
+export const HAT_COLORS = [
+  '#d9b35a',
+  '#b84a3a',
+  '#3a6ab8',
+  '#4a8a4a',
+  '#e8e0d0',
+  '#6a3a2a',
+  '#8a6a9a',
+  '#3a3a3a'
+];
 export const HAIR_STYLES = [
   'Short',
   'Tousled',

@@ -28,6 +28,7 @@ import {
 import type { AnimalDef, AppearanceSave, BuildingDef, CropDef, NpcDef, Season } from '../types';
 import { mulberry32 } from '../systems/util';
 import { ANIMAL_SPRITE_H, ANIMAL_SPRITE_W, drawAnimalSprite } from './animalArt';
+import { HUD_ICON_KEYS, drawHudIcon } from './hudIcons';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -86,49 +87,34 @@ function grassTile(ctx: Ctx, w: number, h: number, base: number, rng: () => numb
   grad.addColorStop(1, shade(base, -10));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  // Soft sun pools and cool shade pockets: wide, faint ellipses so the
-  // ground melts between light and shade instead of showing confetti
-  // rectangles that repeat on every tile.
-  for (let i = 0; i < 3; i++) {
-    const x = 3 + Math.floor(rng() * (w - 6));
-    const y = 3 + Math.floor(rng() * (h - 6));
-    ctx.fillStyle = shade(base, i === 2 ? -16 : 20);
-    ctx.globalAlpha = 0.28;
+  // Two broad sun pools: light that melts across the tile instead of
+  // confetti. Grass reads as a lit meadow, not static noise.
+  for (let i = 0; i < 2; i++) {
+    const x = 2 + Math.floor(rng() * (w - 4));
+    const y = 2 + Math.floor(rng() * (h - 4));
+    ctx.fillStyle = shade(base, i === 1 ? -14 : 22);
+    ctx.globalAlpha = 0.3;
     ctx.beginPath();
-    ctx.ellipse(x, y, 4 + rng() * 3, 2.5 + rng() * 1.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 5 + rng() * 3, 3 + rng() * 2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  // Blades with a bright tip so they catch the light. Fewer, so the
-  // surface stays calm at zoom-out instead of buzzing with noise.
-  for (let i = 0; i < 16; i++) {
-    const x = Math.floor(rng() * w);
-    const y = Math.floor(rng() * (h - 1));
-    const lit = rng() > 0.45;
-    px(ctx, x, y, 1, 2, shade(base, lit ? 20 : -16));
-    if (lit) px(ctx, x, y, 1, 1, shade(base, 38));
-  }
-  // One dew sparkle per tile at most, so tiles don't glitter in a grid.
-  for (let i = 0; i < 1; i++) {
-    const x = Math.floor(rng() * (w - 1));
-    const y = Math.floor(rng() * h);
-    px(ctx, x, y, 1, 1, shade(base, 52));
-  }
-  // Chunky cartoon tufts: three fat blades leaning together, plus the
-  // odd tiny meadow flower dot (white or yellow) that makes a Hay Day
-  // meadow feel hand-placed instead of scattered noise.
-  for (let i = 0; i < 3; i++) {
+  // Short blade groups: three blades that share a root, so the eye reads
+  // tufts of grass rather than a field of loose vertical dashes.
+  for (let i = 0; i < 4; i++) {
     const x = 1 + Math.floor(rng() * (w - 4));
-    const y = 3 + Math.floor(rng() * (h - 4));
-    px(ctx, x, y, 2, 3, shade(base, -26));
-    px(ctx, x + 2, y + 1, 2, 2, shade(base, 18));
-    px(ctx, x + 1, y - 1, 1, 1, shade(base, 30));
+    const y = 2 + Math.floor(rng() * (h - 4));
+    px(ctx, x, y, 1, 2, shade(base, -18));
+    px(ctx, x + 1, y - 1, 1, 3, shade(base, 16));
+    px(ctx, x + 2, y, 1, 2, shade(base, -12));
+    if (rng() > 0.5) px(ctx, x + 1, y - 1, 1, 1, shade(base, 34));
   }
-  if (rng() > 0.72) {
+  // A single clover or daisy on some tiles: hand-placed, never a grid.
+  if (rng() > 0.76) {
     const fx = 2 + Math.floor(rng() * (w - 4));
     const fy = 2 + Math.floor(rng() * (h - 3));
-    px(ctx, fx, fy, 2, 2, rng() > 0.5 ? '#fff6b8' : '#ffffff');
-    px(ctx, fx, fy, 1, 1, '#ffb83a');
+    px(ctx, fx, fy, 2, 2, rng() > 0.5 ? '#fff8cd' : '#e8f4b0');
+    px(ctx, fx, fy, 1, 1, '#f6b93a');
   }
 }
 
@@ -264,20 +250,12 @@ function drawMineRock(ctx: Ctx, kind: 'stone' | 'copper' | 'iron' | 'gold' | 'ge
 }
 
 function drawWater(ctx: Ctx, frame: number): void {
-  // Layered pond water (no hard stripes): a soft depth wash, a pale
-  // shallow sheen along the top, then three short broken wavelets that
-  // slide sideways and fade as the frame advances, so the surface
-  // drifts instead of flashing.
-  const grad = ctx.createLinearGradient(0, 0, 0, 16);
-  grad.addColorStop(0, '#8fe3ff');
-  grad.addColorStop(0.45, '#55b8ec');
-  grad.addColorStop(1, '#2f9bd8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 16, 16);
-  // No hard bands: a repeating tile must never show a stripe at its
-  // edges, or the lake turns into a stack of blue blocks. One very
-  // faint deepening toward the bottom is all the texture gets.
-  px(ctx, 0, 13, 16, 3, 'rgba(24, 110, 170, 0.18)');
+  // Flat pond colour, no vertical gradient. Every tile repeats its own
+  // gradient, so a shaded tile stacked beside another showed a hard seam
+  // and the pond read as a grid of blue blocks. One colour keeps the
+  // surface continuous; the wavelets carry all the movement.
+  px(ctx, 0, 0, 16, 16, '#4fb2e8');
+  px(ctx, 0, 12, 16, 4, 'rgba(30, 120, 180, 0.10)');
   // Broken wavelets: short, thin, translucent dashes that travel with
   // the frame and fade quickly, like light moving on real water.
   const bands: Array<[number, number, number]> = [
@@ -333,34 +311,36 @@ function drawSoil(ctx: Ctx, state: 'dry' | 'wet' | 'fert'): void {
 }
 
 function drawPath(ctx: Ctx): void {
+  // Packed earth: a warm mid-brown with a lighter worn centre where feet
+  // actually travel, so paths read as trodden dirt rather than sand.
   const grad = ctx.createLinearGradient(0, 0, 0, 16);
-  grad.addColorStop(0, '#f2daa2');
-  grad.addColorStop(1, '#e3c07e');
+  grad.addColorStop(0, '#d9b884');
+  grad.addColorStop(0.5, '#cba471');
+  grad.addColorStop(1, '#bb9163');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 16, 16);
-  const rng = mulberry32(9);
-  ctx.globalAlpha = 0.75;
-  for (let i = 0; i < 10; i++) {
-    px(ctx, Math.floor(rng() * 15), Math.floor(rng() * 15), 2, 1, i % 3 ? '#d3af6e' : '#fbeec4');
-  }
+  // faint warm wear band through the middle of the tile
+  ctx.globalAlpha = 0.35;
+  px(ctx, 0, 6, 16, 4, '#e8caa0');
   ctx.globalAlpha = 1;
-  // Rounded stepping stones: soft shadow lip under a sunlit top, and no
-  // drawn border lines (tile-edge lines made every path read as a grid
-  // of orange slabs).
-  const stone = (x: number, y: number, wStone: number): void => {
-    ctx.fillStyle = '#a08a6a';
-    ctx.beginPath();
-    ctx.ellipse(x + wStone / 2, y + 2, wStone / 2, 1.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#cbb693';
-    ctx.beginPath();
-    ctx.ellipse(x + wStone / 2, y + 1, wStone / 2, 1.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#e6d7b8';
-    ctx.fillRect(x + 1, y, wStone - 2, 1);
+  const rng = mulberry32(9);
+  // small grit, not confetti: 1px specks in both directions
+  for (let i = 0; i < 14; i++) {
+    const x = Math.floor(rng() * 15);
+    const y = Math.floor(rng() * 15);
+    px(ctx, x, y, 1, 1, i % 3 === 0 ? '#e5c9a2' : '#a8865c');
+  }
+  // a few buried pebbles with a lit top and a shadow under
+  const pebble = (x: number, y: number): void => {
+    px(ctx, x, y + 1, 3, 1, '#8f7050');
+    px(ctx, x, y, 3, 1, '#c8b294');
+    px(ctx, x + 1, y, 1, 1, '#ded0b8');
   };
-  stone(3, 5, 4);
-  stone(10, 10, 4);
+  pebble(3, 4);
+  pebble(10, 11);
+  // Moss creeping in from one corner so the path meets the grass.
+  px(ctx, 0, 0, 2, 1, 'rgba(126,164,74,0.55)');
+  px(ctx, 0, 1, 1, 2, 'rgba(126,164,74,0.4)');
 }
 
 function drawPlayer(
@@ -426,6 +406,14 @@ function drawPlayer(
       px(ctx, x, y, side ? 1 : 2, 1, eye);
     } else if (eyeStyle === 3 && wink) {
       px(ctx, x, y, side ? 1 : 2, 1, eye);
+    } else if (eyeStyle === 4) {
+      // sparkle: a dark eye with a bright corner glint
+      px(ctx, x, y, side ? 1 : 2, 2, eye);
+      px(ctx, x, y, 1, 1, '#ffffff');
+    } else if (eyeStyle === 5) {
+      // calm: a soft half-lidded line above a slim iris
+      px(ctx, x, y, side ? 1 : 2, 1, eyeLight);
+      px(ctx, x, y + 1, 1, 1, eye);
     } else {
       px(ctx, x, y, 1, 1, eye);
     }
@@ -644,6 +632,13 @@ function drawPlayer(
       px(ctx, eyeX - 2, 7, 1, 2, vitiligo);
       px(ctx, 6, 10, 1, 1, vitiligo);
       px(ctx, 9, 8, 1, 1, vitiligo);
+    } else if (face === 5) {
+      // a single beauty mark above one cheek
+      px(ctx, 8, 9, 1, 1, freckle);
+    } else if (face === 6) {
+      // dimples: a darker pinch at the corners of the smile
+      px(ctx, 5, 9, 1, 1, freckle);
+      px(ctx, 9, 9, 1, 1, freckle);
     }
     // facial hair
     if (facialHair === 1) {
@@ -660,6 +655,10 @@ function drawPlayer(
       px(ctx, 5, 9, 6, 2, hair);
       px(ctx, 6, 11, 4, 1, hairDark);
       px(ctx, 5, 8, 1, 2, hair);
+    } else if (facialHair === 5) {
+      px(ctx, 4, 6, 1, 4, hair);
+      px(ctx, 11, 6, 1, 4, hair);
+      px(ctx, 4, 6, 1, 1, hairDark);
     }
     // accessories
     if (accessory === 1) {
@@ -823,6 +822,11 @@ function drawPlayer(
         px(ctx, 10, 8, 1, 1, vitiligo);
         px(ctx, 6, 10, 1, 1, vitiligo);
         px(ctx, 9, 9, 1, 1, vitiligo);
+      } else if (face === 5) {
+        px(ctx, 8, 9, 1, 1, freckle);
+      } else if (face === 6) {
+        px(ctx, 6, 10, 1, 1, freckle);
+        px(ctx, 9, 10, 1, 1, freckle);
       }
       if (facialHair === 4) {
         px(ctx, 5, 9, 1, 2, hair);
@@ -840,6 +844,10 @@ function drawPlayer(
         px(ctx, 6, 9, 4, 1, hair);
         px(ctx, 7, 9, 2, 1, hairDark);
         px(ctx, 7, 11, 2, 1, hair);
+      } else if (facialHair === 5) {
+        px(ctx, 5, 6, 1, 3, hair);
+        px(ctx, 10, 6, 1, 3, hair);
+        px(ctx, 5, 6, 1, 1, hairDark);
       }
       drawEye(6, 8, false);
       drawEye(9, 8, true);
@@ -2285,46 +2293,43 @@ function drawButterfly(ctx: Ctx, frame: number, variant: number): void {
 
 function drawFence(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 14, 'rgba(0,0,0,0)');
-  // Chunky white pickets with a warm shadow lip (cartoon farm style).
-  px(ctx, 0, 8, 16, 2, 'rgba(0,0,0,0.14)');
-  px(ctx, 0, 4, 16, 3, '#fffaf0');
-  px(ctx, 0, 6, 16, 1, '#e3d3ae');
-  px(ctx, 0, 10, 16, 3, '#fdf3dc');
-  px(ctx, 0, 12, 16, 1, '#dcc69c');
-  px(ctx, 1, 1, 3, 13, '#f7ecd2');
-  px(ctx, 1, 1, 1, 13, '#ffffff');
-  px(ctx, 1, 1, 3, 1, '#fffdf6');
-  px(ctx, 3, 1, 1, 13, '#dcc69c');
-  px(ctx, 12, 1, 3, 13, '#f7ecd2');
-  px(ctx, 12, 1, 1, 13, '#ffffff');
-  px(ctx, 12, 1, 3, 1, '#fffdf6');
-  px(ctx, 14, 1, 1, 13, '#dcc69c');
-  // A third picket in the middle so a run of tiles reads as a fence,
-  // not two posts floating on rails.
-  px(ctx, 7, 1, 3, 13, '#f7ecd2');
-  px(ctx, 7, 1, 1, 13, '#ffffff');
-  px(ctx, 7, 1, 3, 1, '#fffdf6');
-  px(ctx, 9, 1, 1, 13, '#dcc69c');
-  px(ctx, 1, 14, 14, 1, 'rgba(0,0,0,0.18)');
+  // Warm timber rails with two posts. The old pickets were near-white, so a
+  // field's ring of fence stacked into a bright lattice that read as a grid
+  // error over the grass; brown rails sit down and read as a farm boundary.
+  px(ctx, 0, 5, 16, 2, '#ab7742');
+  px(ctx, 0, 5, 16, 1, '#c78e52');
+  px(ctx, 0, 8, 16, 2, '#ab7742');
+  px(ctx, 0, 8, 16, 1, '#c78e52');
+  px(ctx, 0, 9, 16, 1, '#7a5129');
+  for (const x of [2, 10]) {
+    px(ctx, x, 3, 3, 10, '#8d5f36');
+    px(ctx, x, 3, 1, 10, '#b9834d');
+    px(ctx, x + 2, 3, 1, 10, '#6b4423');
+    px(ctx, x, 2, 3, 1, '#c78e52');
+  }
+  px(ctx, 1, 13, 14, 1, 'rgba(0,0,0,0.16)');
 }
 
 /** An upright rail piece, used for the left and right edges of a field fence. */
 function drawFenceVertical(ctx: Ctx): void {
   px(ctx, 0, 0, 16, 16, 'rgba(0,0,0,0)');
-  // Rails first (they sit behind the pickets), then three upright
-  // pickets running the full height. The old version drew the rails
-  // as tall bars too, which stacked into a ladder pattern.
-  px(ctx, 0, 4, 16, 2, '#e8dcc0');
-  px(ctx, 0, 11, 16, 2, '#e8dcc0');
-  px(ctx, 0, 5, 16, 1, '#d3bf98');
-  px(ctx, 0, 12, 16, 1, '#d3bf98');
-  for (const x of [1, 7, 13]) {
-    px(ctx, x, 2, 3, 13, '#f7ecd2');
-    px(ctx, x, 2, 1, 13, '#ffffff');
-    px(ctx, x + 2, 2, 1, 13, '#dcc69c');
-    px(ctx, x + 1, 1, 1, 1, '#fffdf6');
+  // A side-on run of fence: the rails travel down the tile and the only posts
+  // are the narrow uprights. The old art put wide horizontal slabs here, so a
+  // column of them read as a stack of front-facing fences instead of a side view.
+  px(ctx, 4, 0, 2, 16, '#ab7742');
+  px(ctx, 4, 0, 1, 16, '#c78e52');
+  px(ctx, 5, 0, 1, 16, '#7a5129');
+  px(ctx, 9, 0, 2, 16, '#ab7742');
+  px(ctx, 9, 0, 1, 16, '#c78e52');
+  px(ctx, 10, 0, 1, 16, '#7a5129');
+  // Narrow upright posts at the tile joints tie the run together.
+  for (const y of [0, 8]) {
+    px(ctx, 3, y, 9, 2, '#8d5f36');
+    px(ctx, 3, y, 9, 1, '#c78e52');
+    px(ctx, 3, y + 1, 9, 1, '#6b4423');
   }
-  px(ctx, 1, 15, 14, 1, 'rgba(0,0,0,0.18)');
+  px(ctx, 3, 2, 9, 1, 'rgba(0,0,0,0.14)');
+  px(ctx, 3, 15, 9, 1, 'rgba(0,0,0,0.16)');
 }
 
 /**
@@ -2450,10 +2455,10 @@ function drawGlow(ctx: Ctx, w: number, h: number): void {
 }
 
 function drawVignette(ctx: Ctx, w: number, h: number): void {
-  const gradient = ctx.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.64);
+  const gradient = ctx.createRadialGradient(w / 2, h / 2, w * 0.34, w / 2, h / 2, w * 0.68);
   gradient.addColorStop(0, 'rgba(8, 16, 20, 0)');
-  gradient.addColorStop(0.62, 'rgba(8, 16, 20, 0.08)');
-  gradient.addColorStop(1, 'rgba(5, 10, 16, 0.42)');
+  gradient.addColorStop(0.7, 'rgba(8, 16, 20, 0.04)');
+  gradient.addColorStop(1, 'rgba(5, 10, 16, 0.20)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, w, h);
 }
@@ -2565,6 +2570,11 @@ export function generateTextures(scene: Phaser.Scene): void {
   makeTexture(scene, 'festival_stall', 32, 32, drawFestivalStall);
   makeTexture(scene, 'festival_banner', 16, 24, drawFestivalBanner);
 
+  // ---- HUD icons: coin, xp star, weather set and the eight nav buttons
+  for (const key of HUD_ICON_KEYS) {
+    makeTexture(scene, key, 16, 16, (ctx) => drawHudIcon(ctx, key));
+  }
+
   // ---- player
   for (const dir of ['down', 'up', 'left', 'right'] as const) {
     for (let f = 0; f < 3; f++) {
@@ -2649,12 +2659,47 @@ export function generateTextures(scene: Phaser.Scene): void {
   makeTexture(scene, 'pebble_1', 8, 6, (ctx) => drawPebble(ctx, 1));
   makeTexture(scene, 'dirt_patch', 14, 8, drawDirtPatch);
   makeTexture(scene, 'leaf', 6, 6, drawLeaf);
+  makeTexture(scene, 'pollen', 4, 4, (ctx) => {
+    px(ctx, 1, 0, 2, 4, '#fff6c9');
+    px(ctx, 0, 1, 4, 2, '#fff6c9');
+    px(ctx, 0, 0, 1, 1, '#00000000');
+    px(ctx, 3, 3, 1, 1, '#00000000');
+  });
   makeTexture(scene, 'snowflake', 5, 5, drawSnowflake);
   makeTexture(scene, 'firefly', 5, 5, (ctx) => {
     px(ctx, 0, 0, 5, 5, 'rgba(0,0,0,0)');
     px(ctx, 2, 1, 1, 3, '#fff2a8');
     px(ctx, 1, 2, 3, 1, '#ffe066');
     px(ctx, 2, 2, 1, 1, '#ffffff');
+  });
+  makeTexture(scene, 'firefly_halo', 24, 24, (ctx) => {
+    const gradient = ctx.createRadialGradient(12, 12, 0, 12, 12, 12);
+    gradient.addColorStop(0, 'rgba(255, 248, 175, 0.85)');
+    gradient.addColorStop(0.3, 'rgba(255, 232, 120, 0.38)');
+    gradient.addColorStop(0.65, 'rgba(240, 215, 95, 0.11)');
+    gradient.addColorStop(1, 'rgba(230, 205, 80, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 24, 24);
+  });
+  makeTexture(scene, 'moon_lamp', 256, 256, (ctx) => {
+    // Soft cool moonlight pool that follows the farmer after dark. The stops
+    // step down gently: a fast falloff from a bright centre drew a hard white
+    // disc under the player's feet instead of a pool of light.
+    const gradient = ctx.createRadialGradient(128, 128, 2, 128, 128, 128);
+    gradient.addColorStop(0, 'rgba(206, 230, 255, 0.16)');
+    gradient.addColorStop(0.2, 'rgba(190, 218, 255, 0.12)');
+    gradient.addColorStop(0.4, 'rgba(170, 202, 250, 0.08)');
+    gradient.addColorStop(0.62, 'rgba(150, 184, 240, 0.04)');
+    gradient.addColorStop(0.82, 'rgba(132, 166, 226, 0.015)');
+    gradient.addColorStop(1, 'rgba(120, 156, 220, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+  makeTexture(scene, 'star', 3, 3, (ctx) => {
+    px(ctx, 0, 0, 3, 3, 'rgba(0,0,0,0)');
+    px(ctx, 1, 0, 1, 3, 'rgba(238, 244, 255, 0.9)');
+    px(ctx, 0, 1, 3, 1, 'rgba(238, 244, 255, 0.9)');
+    px(ctx, 1, 1, 1, 1, '#ffffff');
   });
   makeTexture(scene, 'cloud', 64, 24, (ctx) => {
     px(ctx, 0, 0, 64, 24, 'rgba(0,0,0,0)');

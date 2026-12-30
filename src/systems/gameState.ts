@@ -202,7 +202,7 @@ import {
   npcStatus,
   npcWeeklyRequest
 } from './npcs';
-import { clamp, pick, randomInt, tileKey, uid } from './util';
+import { clamp, parseTileKey, pick, randomInt, tileKey, uid } from './util';
 import {
   inheritTraits,
   personalityDef,
@@ -1028,7 +1028,8 @@ export class GameState {
     for (const seedId of SEED_IDS) {
       if (this.hasItem(seedId) && !ids.includes(seedId)) ids.push(seedId);
     }
-    return ids.slice(0, 10);
+    // Eight slots, matching the 1-8 number keys and the eight-slot bar.
+    return ids.slice(0, 8);
   }
 
   selectedItem(): string {
@@ -1773,6 +1774,8 @@ export class GameState {
 
   /** What the morning has waiting: ripe crops, animal goods, and the hot item. */
   todayHighlights(): { readyCrops: number; readyAnimals: number; hotItem: string } {
+    // A tile only holds a crop once it is planted, so its x/y are always set.
+
     let readyCrops = 0;
     for (const tile of Object.values(this.data.tiles)) {
       if (!tile.crop) continue;
@@ -1784,6 +1787,25 @@ export class GameState {
       readyAnimals: this.data.animals.filter((animal) => animal.productReady).length,
       hotItem: this.hotItem()
     };
+  }
+
+  /**
+   * Which plots hold a crop the farmer can take right now, indexed by plot id.
+   * The corner map paints these fields gold, so a glance across the screen
+   * says which plot still has work left on it.
+   */
+  readyPlotMap(): boolean[] {
+    const ready = PLOTS.map(() => false);
+    for (const [key, tile] of Object.entries(this.data.tiles)) {
+      if (!tile.crop) continue;
+      const def = CROPS[tile.crop.id];
+      if (!def || tile.crop.growth < def.growthDays) continue;
+      // Tile saves are addressed by "x,y" keys, not by fields of their own.
+      const { x, y } = parseTileKey(key);
+      const plot = plotIndexAt(x, y);
+      if (plot >= 0) ready[plot] = true;
+    }
+    return ready;
   }
 
   expandLand(): ActionResult {

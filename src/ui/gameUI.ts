@@ -1,10 +1,12 @@
-import { BUILDINGS, FISH, ITEMS, PRONOUNS, SEASON_INFO, WEATHER_INFO, xpProgress } from '../data/definitions';
+import { BUILDINGS, DAILY_TEMPLATES, FISH, ITEMS, PRONOUNS, SEASON_INFO, WEATHER_INFO, WORLD_H, WORLD_W, xpProgress } from '../data/definitions';
 import { audio } from '../systems/audio';
 import { celebrate } from '../systems/celebrate';
 import type { GameState } from '../systems/gameState';
 import { formatNumber, formatTime } from '../systems/util';
 import type { DaySummary, SaveData } from '../types';
 import { iconKeyFor } from '../game/textures';
+import { weatherIconKey } from '../game/hudIcons';
+import { MINI_LEGEND, drawWorldMiniMap } from '../game/minimap';
 import type { PanelBuilder, UIContext } from './context';
 import { button, confirmDialog, el, iconImg, progressBar } from './uiKit';
 import { renderShop } from './panels/shop';
@@ -60,6 +62,10 @@ interface TutorialStep {
   check: (ui: GameUI) => boolean;
 }
 
+/** Pixels per world tile in the corner mini map. 3 keeps the 64x48 farm
+ *  small enough for a corner and still readable. */
+const MINI_CELL = 3;
+
 const PANEL_META: Record<string, { title: string; subtitle: string }> = {
   shop: { title: 'Store', subtitle: 'Seeds, supplies, tools, and permanent upgrades.' },
   market: { title: 'Market', subtitle: 'Watch the daily trends and sell your goods at the best price.' },
@@ -112,6 +118,20 @@ export class GameUI {
   private nextUnlockEl!: HTMLElement;
   private levelEl!: HTMLElement;
   private levelBar!: HTMLElement;
+  private xpTrack!: HTMLElement;
+  private avatarEl!: HTMLElement;
+  private avatarImg!: HTMLImageElement;
+  private miniCanvas: HTMLCanvasElement | null = null;
+  private miniPlayer: HTMLElement | null = null;
+  private miniMapEl: HTMLElement | null = null;
+  private miniRestore: HTMLButtonElement | null = null;
+  private topObserver: ResizeObserver | null = null;
+  private questTracker: HTMLElement | null = null;
+  private trackerToggle: HTMLButtonElement | null = null;
+  private trackerCount: HTMLElement | null = null;
+  private trackerBody: HTMLElement | null = null;
+  private trackerOpen = true;
+  private miniOpen = false;
   private saveEl!: HTMLElement;
   private toastStack!: HTMLElement;
   private tutorialCard!: HTMLElement;
@@ -229,6 +249,27 @@ export class GameUI {
 
     this.hud = el('div', 'hud');
     const top = el('div', 'hud-top');
+
+    // The player plate opens the bar: farmer portrait, name, level and the two
+    // bars. It carries the identity, so the chips beside it only show numbers.
+    const player = el('div', 'hud-cluster player-cluster');
+    this.avatarEl = el('div', 'hud-avatar');
+    this.avatarImg = el('img', 'hud-avatar-img');
+    this.avatarImg.alt = 'Your farmer';
+    this.avatarImg.draggable = false;
+    this.avatarEl.appendChild(this.avatarImg);
+    const playerInfo = el('div', 'player-info');
+    const playerTop = el('div', 'player-top');
+    this.levelEl = el('span', 'level-label');
+    this.levelBar = el('div', 'level-fill');
+    this.xpTrack = el('div', 'level-bar');
+    this.xpTrack.appendChild(this.levelBar);
+    this.energyEl = el('div', 'energy-chip');
+    this.energyEl.title = 'Energy left today. Sleep refills it.';
+    playerTop.append(this.levelEl);
+    playerInfo.append(playerTop, this.xpTrack, this.energyEl);
+    player.append(this.avatarEl, playerInfo);
+
     const left = el('div', 'hud-cluster farm-stats');
     this.coinsEl = el('div', 'hud-chip coins');
     this.dateEl = el('div', 'hud-chip date');
@@ -236,20 +277,14 @@ export class GameUI {
     this.weatherEl = el('div', 'hud-chip weather');
     left.append(this.coinsEl, this.dateEl, this.clockEl, this.weatherEl);
 
+    // Only the next-unlock teaser is left here: level and energy now live with
+    // the farmer, which keeps the bar to three plates instead of four.
     const middle = el('div', 'hud-cluster level-cluster');
-    const levelTop = el('div', 'level-top');
-    this.levelEl = el('span', 'level-label');
-    levelTop.appendChild(this.levelEl);
-    const xpWrap = el('div', 'level-bar');
-    this.levelBar = el('div', 'level-fill');
-    xpWrap.appendChild(this.levelBar);
-    this.energyEl = el('div', 'energy-chip');
-    this.energyEl.title = 'Energy left today. Sleep refills it.';
     this.nextUnlockEl = el('div', 'next-unlock');
-    middle.append(levelTop, xpWrap, this.energyEl, this.nextUnlockEl);
+    middle.append(this.nextUnlockEl);
 
     const right = el('div', 'hud-cluster hud-buttons');
-    const mk = (label: string, panel: string, key?: string) => {
+    const mk = (label: string, panel: string, key?: string, iconKey?: string) => {
       const b = button('', {
         small: true,
         variant: 'ghost',
@@ -261,6 +296,7 @@ export class GameUI {
       });
       b.classList.add('hud-btn');
       b.setAttribute('aria-label', label);
+      if (iconKey) b.appendChild(this.hudIcon(iconKey, 16));
       b.append(el('span', 'hud-btn-label', label));
       if (key) b.appendChild(el('span', 'keycap', key));
       if (panel === 'quests') {
@@ -271,12 +307,12 @@ export class GameUI {
       return b;
     };
     right.append(
-      mk('Store', 'shop', 'H'),
-      mk('Market', 'market', 'M'),
-      mk('Bag', 'inventory', 'I'),
-      mk('Build', 'build', 'B'),
-      mk('Quests', 'quests', 'Q'),
-      mk('Help', 'help', '?')
+      mk('Store', 'shop', 'H', 'hud_store'),
+      mk('Market', 'market', 'M', 'hud_market'),
+      mk('Bag', 'inventory', 'I', 'hud_bag'),
+      mk('Build', 'build', 'B', 'hud_build'),
+      mk('Quests', 'quests', 'Q', 'hud_quest'),
+      mk('Help', 'help', '?', 'hud_help')
     );
 
     this.navMore = el('div', 'nav-more');
@@ -293,6 +329,7 @@ export class GameUI {
     this.navMoreButton.setAttribute('aria-label', 'More panels');
     this.navMoreButton.setAttribute('aria-expanded', 'false');
     this.navMoreButton.setAttribute('aria-haspopup', 'menu');
+    this.navMoreButton.appendChild(this.hudIcon('hud_more', 16));
     this.navMoreButton.append(el('span', 'hud-btn-label', 'More'));
     this.moreBadge = el('span', 'reminder-badge hidden');
     this.moreBadge.setAttribute('aria-live', 'polite');
@@ -375,20 +412,58 @@ export class GameUI {
     this.navMore.append(this.navMoreButton, this.navMoreMenu);
     right.appendChild(this.navMore);
     right.appendChild(
-      button('Sleep', {
-        small: true,
-        variant: 'primary',
-        title: 'Sleep until the next morning',
-        onClick: () => {
-          this.ctx.sleep();
-        }
-      })
+      (() => {
+        const sleepBtn = button('', {
+          small: true,
+          variant: 'primary',
+          title: 'Sleep until the next morning',
+          onClick: () => {
+            this.ctx.sleep();
+          }
+        });
+        sleepBtn.classList.add('hud-btn', 'sleep-btn');
+        sleepBtn.setAttribute('aria-label', 'Sleep');
+        sleepBtn.appendChild(this.hudIcon('hud_sleep', 16));
+        sleepBtn.append(el('span', 'hud-btn-label', 'Sleep'));
+        return sleepBtn;
+      })()
     );
-    top.append(left, middle, right);
+    top.append(player, left, middle, right);
     this.hud.appendChild(top);
+    this.watchTopBar(top);
 
     this.saveEl = el('div', 'save-status', 'Saved locally');
     this.hud.appendChild(this.saveEl);
+
+    // Quest tracker: a small collapsible card under the top bar. It shows the
+    // closest dailies so a player never has to open the journal to know what
+    // to do next. Collapsed state is remembered for the session.
+    this.questTracker = el('div', 'quest-tracker');
+    const trackerHead = el('button', 'quest-tracker-head');
+    trackerHead.type = 'button';
+    trackerHead.setAttribute('aria-expanded', 'true');
+    this.trackerToggle = trackerHead;
+    trackerHead.append(
+      this.hudIcon('hud_quest', 14),
+      el('span', 'quest-tracker-title', 'Today'),
+      (this.trackerCount = el('span', 'quest-tracker-count')),
+      el('span', 'quest-tracker-chevron', '\u25be')
+    );
+    trackerHead.addEventListener('click', () => {
+      audio.play('click');
+      this.trackerOpen = !this.trackerOpen;
+      this.questTracker?.classList.toggle('collapsed', !this.trackerOpen);
+      // 'opened' is the phone's cue: the card stays a folded tab until the
+      // player asks for it, so it never covers the farm uninvited.
+      this.questTracker?.classList.toggle('opened', this.trackerOpen);
+      trackerHead.setAttribute('aria-expanded', String(this.trackerOpen));
+    });
+    this.trackerBody = el('div', 'quest-tracker-body');
+    this.questTracker.append(trackerHead, this.trackerBody);
+    this.hud.appendChild(this.questTracker);
+
+    this.miniOpen = false;
+    this.buildMiniMap();
 
     this.buildBanner = el('div', 'build-banner hidden');
     this.buildName = el('span');
@@ -496,6 +571,7 @@ export class GameUI {
 
   destroy(): void {
     if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
+    this.stopWatchingTopBar();
     this.closeFishingGame();
     this.unsubs.forEach((fn) => fn());
     this.unsubs = [];
@@ -528,6 +604,21 @@ export class GameUI {
     }
     this.textureCache.set(key, url);
     return url;
+  }
+
+  /**
+   * One HUD icon as an inline image, drawn by hudIcons.ts. The size is the
+   * display size in pixels; the art stays 16x16 so it renders crisp.
+   */
+  hudIcon(key: string, size = 16, alt = ''): HTMLImageElement {
+    const img = el('img', 'hud-icon');
+    img.src = this.texture(key);
+    img.width = size;
+    img.height = size;
+    img.alt = alt;
+    img.setAttribute('aria-hidden', alt ? 'false' : 'true');
+    img.draggable = false;
+    return img;
   }
 
   private avatar(key: string, label: string): HTMLImageElement {
@@ -613,33 +704,95 @@ export class GameUI {
     this.closePause();
     this.closeMoreMenu();
     this.panelLayer.classList.remove('hidden');
-    this.panelTitle.textContent = `${SEASON_INFO[summary.season].name} · Day ${summary.day}`;
-    this.panelSubtitle.textContent = 'How the night changed your farm.';
+    this.panelTitle.textContent = 'Good morning';
+    this.panelSubtitle.textContent = `${SEASON_INFO[summary.season].name} · Day ${summary.day} · Year ${summary.year}`;
     this.panelContent.innerHTML = '';
-    const hero = el('div', 'day-summary');
-    hero.appendChild(el('h3', undefined, `Year ${summary.year} · ${WEATHER_INFO[summary.weather].name}`));
+    const hero = el('div', 'day-summary report-body');
+
+    // Weather banner: the icon carries the mood, the text names the day.
+    const banner = el('div', `report-banner ${summary.weather}`);
+    banner.appendChild(this.hudIcon(weatherIconKey(summary.weather), 40, ''));
+    const bannerText = el('div', 'report-banner-text');
+    bannerText.appendChild(el('strong', undefined, WEATHER_INFO[summary.weather].name));
+    bannerText.appendChild(
+      el('span', undefined, `${SEASON_INFO[summary.season].name} · Day ${summary.day} · Year ${summary.year}`)
+    );
+    banner.appendChild(bannerText);
+    hero.appendChild(banner);
+
+    // The night in numbers.
     const stats = el('div', 'summary-grid');
-    stats.appendChild(this.summaryStat('Crops grown', String(summary.grown)));
-    stats.appendChild(this.summaryStat('Animals ready', String(summary.products)));
-    if (summary.wilted > 0) stats.appendChild(this.summaryStat('Crops lost', String(summary.wilted), 'bad'));
+    stats.appendChild(this.summaryStat('Crops grew', String(summary.grown), 'hud_leaf', 'good'));
+    stats.appendChild(this.summaryStat('Animal goods', String(summary.products), 'hud_heart', 'good'));
+    if (summary.wilted > 0) {
+      stats.appendChild(this.summaryStat('Crops lost', String(summary.wilted), 'hud_can', 'bad'));
+    }
     hero.appendChild(stats);
+
+    // Luck meter: five pips filled by how the spirits feel today.
+    const luck = this.state.data.dailyLuck;
+    const luckRow = el('div', 'report-luck');
+    const luckLabel = luck >= 0.04 ? 'Very lucky' : luck >= 0.015 ? 'Lucky' : luck > -0.015 ? 'Steady' : luck > -0.04 ? 'Unlucky' : 'Poor luck';
+    luckRow.append(el('span', 'report-luck-title', 'Spirits'), el('strong', undefined, luckLabel));
+    const pips = el('div', 'report-pips');
+    const filled = Math.max(1, Math.min(5, Math.round((luck + 0.05) / 0.02) + 1));
+    for (let i = 0; i < 5; i += 1) pips.appendChild(el('span', `report-pip${i < filled ? ' on' : ''}`));
+    luckRow.appendChild(pips);
+    hero.appendChild(luckRow);
     if (summary.forecast) {
-      const tv = el('div', 'tv-forecast');
-      tv.appendChild(el('span', 'tv-label', 'TV forecast'));
-      tv.appendChild(el('span', 'tv-text', summary.forecast));
-      hero.appendChild(tv);
+      const flavour = summary.forecast.includes(': ') ? summary.forecast.slice(summary.forecast.indexOf(': ') + 2) : summary.forecast;
+      hero.appendChild(el('p', 'report-forecast', flavour));
     }
-    for (const msg of summary.messages) {
-      hero.appendChild(el('p', 'summary-message', msg));
+
+    // What is already waiting out in the field.
+    const waiting = this.state.todayHighlights();
+    const waitingItems: Array<{ icon: string; text: string }> = [];
+    if (waiting.readyCrops > 0) {
+      waitingItems.push({ icon: 'hud_leaf', text: `${waiting.readyCrops} ripe crop${waiting.readyCrops === 1 ? '' : 's'} to harvest` });
     }
+    if (waiting.readyAnimals > 0) {
+      waitingItems.push({ icon: 'hud_heart', text: `${waiting.readyAnimals} animal good${waiting.readyAnimals === 1 ? '' : 's'} to collect` });
+    }
+    const hotDef = ITEMS[waiting.hotItem];
+    if (hotDef) waitingItems.push({ icon: 'hud_market', text: `Hot item today: ${hotDef.name}` });
+    if (waitingItems.length > 0) {
+      const ready = el('div', 'report-waiting');
+      ready.appendChild(el('h4', undefined, 'Waiting for you'));
+      for (const item of waitingItems) {
+        const row = el('div', 'report-wait-item');
+        row.append(this.hudIcon(item.icon, 18, ''), el('span', undefined, item.text));
+        ready.appendChild(row);
+      }
+      hero.appendChild(ready);
+    }
+
+    // The night's log. The TV forecast gets its own meter above, so skip it here.
+    const log = summary.messages.filter((msg) => !msg.startsWith('TV forecast'));
+    if (log.length > 0) {
+      const list = el('div', 'report-log');
+      list.appendChild(el('h4', undefined, 'Overnight'));
+      for (const msg of log) {
+        const mark = msg.indexOf(' - ');
+        const row = el('div', 'report-log-row');
+        if (mark > 0) {
+          row.appendChild(el('strong', undefined, msg.slice(0, mark)));
+          row.appendChild(el('span', undefined, msg.slice(mark + 3)));
+        } else {
+          row.appendChild(el('span', undefined, msg));
+        }
+        list.appendChild(row);
+      }
+      hero.appendChild(list);
+    }
+
     hero.appendChild(
       el(
         'p',
-        'hint',
-        'Watered crops grew overnight. Remember to feed animals each day and water new plants.'
+        'hint report-hint',
+        'Watered crops grow overnight. Feed every animal and water new plants each day.'
       )
     );
-    const actions = el('div', 'row-actions');
+    const actions = el('div', 'row-actions report-actions');
     actions.appendChild(
       button('Start the day', {
         variant: 'primary',
@@ -723,10 +876,12 @@ export class GameUI {
     );
   }
 
-  private summaryStat(label: string, value: string, kind = ''): HTMLElement {
+  private summaryStat(label: string, value: string, icon: string, kind = ''): HTMLElement {
     const box = el('div', `summary-stat ${kind}`.trim());
-    box.appendChild(el('span', 'summary-value', value));
-    box.appendChild(el('span', 'hint', label));
+    box.appendChild(this.hudIcon(icon, 22, ''));
+    const text = el('div', 'summary-stat-text');
+    text.append(el('span', 'summary-value', value), el('span', 'summary-label', label));
+    box.appendChild(text);
     return box;
   }
 
@@ -1377,18 +1532,245 @@ export class GameUI {
 
   private refreshHud(): void {
     const d = this.state.data;
-    this.coinsEl.innerHTML = `<span class="chip-label">Coins</span><strong>${formatNumber(d.coins)}</strong>`;
-    this.dateEl.innerHTML = `<span class="chip-label">Date</span><strong>${SEASON_INFO[d.season].name} ${d.day}, Y${d.year}</strong>`;
-    this.clockEl.innerHTML = `<span class="chip-label">Time</span><strong>${formatTime(d.minute)}</strong>`;
-    this.weatherEl.innerHTML = `<span class="chip-label">Weather</span><strong>${WEATHER_INFO[d.weather].name}</strong>`;
+    this.paintChip(this.coinsEl, 'hud_coin', 'Coins', formatNumber(d.coins));
+    this.paintChip(
+      this.dateEl,
+      'hud_leaf',
+      'Date',
+      `${SEASON_INFO[d.season].name} ${d.day}, Y${d.year}`
+    );
+    this.paintChip(this.clockEl, undefined, 'Time', formatTime(d.minute), '8ch');
+    this.paintChip(
+      this.weatherEl,
+      weatherIconKey(d.weather),
+      'Weather',
+      WEATHER_INFO[d.weather].name
+    );
     const xp = xpProgress(this.state.totalXp());
-    this.levelEl.textContent = `${farmerName(d)} Lv ${xp.level}`;
+    this.levelEl.textContent = `${farmerName(d)} · Lv ${xp.level}`;
     this.levelBar.style.width = `${Math.max(2, Math.min(100, (xp.into / Math.max(1, xp.need)) * 100))}%`;
+    this.xpTrack.setAttribute(
+      'aria-label',
+      `${xp.into} of ${xp.need} experience toward level ${xp.level + 1}`
+    );
+    this.paintAvatar(farmerName(d));
     this.refreshReminderBadge();
     this.renderHotbar();
     this.refreshEnergyChip();
     this.refreshNextUnlock();
+    this.refreshQuestTracker();
     this.updateTutorial();
+  }
+
+  /**
+   * One stat chip: an optional art icon, the small label and the value.
+   * Rebuilt as a whole so a number and its icon can never drift apart.
+   */
+  private paintChip(
+    host: HTMLElement,
+    iconKey: string | undefined,
+    label: string,
+    value: string,
+    minWidth?: string
+  ): void {
+    host.innerHTML = '';
+    if (iconKey) host.appendChild(this.hudIcon(iconKey, 14));
+    const body = el('div', 'chip-body');
+    body.append(el('span', 'chip-label', label), el('strong', undefined, value));
+    if (minWidth) body.style.minWidth = minWidth;
+    host.appendChild(body);
+  }
+
+  /** The farmer's own sprite becomes the portrait, so it matches their look. */
+  private paintAvatar(name: string): void {
+    const url = this.texture('player_down_0');
+    if (url && this.avatarImg.src !== url) this.avatarImg.src = url;
+    this.avatarImg.alt = `Portrait of ${name}`;
+    this.avatarEl.setAttribute('aria-label', `${name}`);
+  }
+
+  /**
+   * Fills the tracker with today's unfinished dailies, nearest first.
+   * Nothing ready means the card hides itself, so it never sits there empty.
+   */
+  private refreshQuestTracker(): void {
+    if (!this.trackerBody || !this.questTracker) return;
+    const list = this.state.data.daily?.list ?? [];
+    const rows: Array<{ title: string; have: number; need: number; complete: boolean }> = [];
+    for (const entry of list) {
+      const info = this.state.dailyState(entry.id);
+      const tpl = DAILY_TEMPLATES.find((t) => t.id === entry.id);
+      if (!info || !tpl) continue;
+      if (info.claimed) continue;
+      rows.push({
+        title: tpl.title,
+        have: Math.min(info.progress, info.target),
+        need: info.target,
+        complete: info.complete
+      });
+    }
+    // unfinished work first, then the ones ready to claim
+    rows.sort((a, b) => Number(a.complete) - Number(b.complete));
+    if (rows.length === 0) {
+      this.questTracker.classList.add('hidden');
+      return;
+    }
+    this.questTracker.classList.remove('hidden');
+    this.trackerBody.innerHTML = '';
+    // The folded tab keeps the count, so a closed tracker still tells you how
+    // much is left to do today.
+    if (this.trackerCount) {
+      const left = rows.filter((r) => !r.complete).length;
+      const ready = rows.length - left;
+      this.trackerCount.textContent = ready > 0 ? `${ready} ready` : `${left} left`;
+      this.trackerCount.classList.toggle('ready', ready > 0);
+    }
+    for (const row of rows.slice(0, 3)) {
+      const item = el('div', `quest-tracker-row${row.complete ? ' done' : ''}`);
+      item.append(
+        el('span', 'quest-tracker-row-title', row.title),
+        el('span', 'quest-tracker-row-count', row.complete ? 'Ready' : `${row.have}/${row.need}`)
+      );
+      const pct = Math.max(0, Math.min(100, (row.have / Math.max(1, row.need)) * 100));
+      const bar = el('span', 'quest-tracker-bar');
+      const fill = el('span', 'quest-tracker-fill');
+      fill.style.width = `${pct}%`;
+      bar.appendChild(fill);
+      item.appendChild(bar);
+      item.setAttribute(
+        'aria-label',
+        row.complete ? `${row.title}, ready to claim` : `${row.title}, ${row.have} of ${row.need}`
+      );
+      this.trackerBody.appendChild(item);
+    }
+  }
+
+  // ------------------------------------------------------------- mini map
+
+  /**
+   * Publishes the top bar's measured height as `--hud-top-h`.
+   *
+   * The tracker and the corner map sit under the bar, and the bar's height
+   * changes with the window: the nav drops to its own row on a narrow screen
+   * and the labels grow on a wide one. Measuring once and re-measuring on
+   * resize is what stops those widgets landing on top of the Store button.
+   */
+  private watchTopBar(top: HTMLElement): void {
+    const publish = (): void => {
+      const height = Math.ceil(top.getBoundingClientRect().height);
+      if (height > 0) top.style.setProperty('--hud-top-h', `${height}px`);
+    };
+    publish();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', publish);
+      return;
+    }
+    const observer = new ResizeObserver(publish);
+    observer.observe(top);
+    this.topObserver = observer;
+  }
+
+  /** Releases the top-bar observer when the HUD is torn down. */
+  private stopWatchingTopBar(): void {
+    this.topObserver?.disconnect();
+    this.topObserver = null;
+  }
+
+  /** Builds the small corner map: a canvas with a player dot on top. */
+  private buildMiniMap(): void {
+    const wrap = el('div', 'mini-map');
+    wrap.title = 'Open the full farm map (M)';
+    const frame = el('div', 'mini-map-frame');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'mini-map-canvas';
+    canvas.width = MINI_CELL * WORLD_W;
+    canvas.height = MINI_CELL * WORLD_H;
+    this.miniCanvas = canvas;
+    const dot = el('span', 'mini-map-player');
+    dot.style.width = `${MINI_CELL + 2}px`;
+    dot.style.height = `${MINI_CELL + 2}px`;
+    this.miniPlayer = dot;
+    frame.append(canvas, dot);
+
+    // The legend is a hover/focus layer: it explains the three field colours
+    // without taking up corner space for people who already know them.
+    const legend = el('div', 'mini-map-legend');
+    for (const entry of MINI_LEGEND) {
+      const row = el('div', 'mini-map-legend-row');
+      const swatch = el('span', 'mini-map-swatch');
+      swatch.style.background = entry.color;
+      row.append(swatch, el('span', undefined, entry.label));
+      legend.appendChild(row);
+    }
+    frame.appendChild(legend);
+
+    wrap.append(frame);
+
+    const hide = el('button', 'mini-map-hide');
+    hide.type = 'button';
+    hide.textContent = '\u00d7';
+    hide.title = 'Hide the farm map';
+    hide.setAttribute('aria-label', 'Hide the farm map');
+    wrap.appendChild(hide);
+
+    wrap.setAttribute('role', 'button');
+    wrap.setAttribute('tabindex', '0');
+    wrap.setAttribute('aria-label', 'Farm mini map. Press Enter to open the full map.');
+    const openMap = (): void => {
+      audio.play('click');
+      this.handlers.toggleMap();
+    };
+    wrap.addEventListener('click', openMap);
+    wrap.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      openMap();
+    });
+    // Hiding must not be a one-way door: the toggle in the corner brings it
+    // back, so the map can never be lost for the session.
+    hide.addEventListener('click', (event) => {
+      event.stopPropagation();
+      audio.play('click');
+      this.setMiniMapVisible(false);
+    });
+
+    this.miniMapEl = wrap;
+    this.miniRestore = el('button', 'mini-map-restore hidden', '\u25a6 Map');
+    this.miniRestore.type = 'button';
+    this.miniRestore.title = 'Show the farm map';
+    this.miniRestore.setAttribute('aria-label', 'Show the farm map');
+    this.miniRestore.addEventListener('click', () => {
+      audio.play('click');
+      this.setMiniMapVisible(true);
+    });
+
+    this.hud.append(wrap, this.miniRestore);
+  }
+
+  /** Shows or hides the corner map, and remembers it for the session. */
+  setMiniMapVisible(visible: boolean): void {
+    this.miniOpen = visible;
+    this.miniMapEl?.classList.toggle('hidden', !visible);
+    this.miniRestore?.classList.toggle('hidden', visible);
+    if (visible) this.refreshMiniMap(this.state.data.player.x, this.state.data.player.y);
+  }
+
+  /**
+   * Repaints the corner map and moves the player dot. This is a whole-canvas
+   * redraw, so the scene calls it when the player changes tile rather than
+   * every frame.
+   */
+  refreshMiniMap(tileX: number, tileY: number): void {
+    const canvas = this.miniCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    drawWorldMiniMap(ctx, MINI_CELL, this.state, this.state.readyPlotMap());
+    if (this.miniPlayer) {
+      this.miniPlayer.style.left = `${tileX * MINI_CELL + 1}px`;
+      this.miniPlayer.style.top = `${tileY * MINI_CELL + 1}px`;
+    }
   }
 
   /**
@@ -1425,10 +1807,25 @@ export class GameUI {
     }
     this.nextUnlockEl.classList.remove('hidden');
     const pct = Math.max(0, Math.min(100, (next.have / Math.max(1, next.need)) * 100));
+    // A field is bought with coins; a level is bought with experience. The
+    // glyph tells the two apart without the player reading the number twice.
+    const isLand = !next.label.startsWith('Level ');
+    const glyph = isLand ? this.coinGlyph : '';
+    this.nextUnlockEl.classList.toggle('is-land', isLand);
     this.nextUnlockEl.innerHTML =
       `<span class="next-unlock-label">${next.label}</span>` +
       `<span class="next-unlock-bar"><span class="next-unlock-fill" style="width:${pct}%"></span></span>` +
-      `<strong>${formatNumber(Math.floor(next.have))}/${formatNumber(next.need)}</strong>`;
+      `<strong>${glyph}${formatNumber(Math.floor(next.have))}` +
+      `<span class="next-unlock-need">/${formatNumber(next.need)}</span></strong>`;
+    this.nextUnlockEl.setAttribute(
+      'aria-label',
+      `${next.label}: ${Math.floor(next.have)} of ${next.need}${isLand ? ' coins' : ' experience'}`
+    );
+  }
+
+  /** The little gold coin that marks a price, shared by the bars and chips. */
+  private get coinGlyph(): string {
+    return `<i class="coin-glyph" aria-hidden="true"></i>`;
   }
 
   private refreshEnergyChip(): void {
@@ -1447,14 +1844,14 @@ export class GameUI {
 
   private refreshClock(): void {
     const d = this.state.data;
+    // Only the clock actually ticks. Rebuilding the date and weather here
+    // made the whole top bar redraw twice a second for no visible change.
     if (this.clockEl) {
-      this.clockEl.innerHTML = `<span class="chip-label">Time</span><strong>${formatTime(d.minute)}</strong>`;
-    }
-    if (this.dateEl) {
-      this.dateEl.innerHTML = `<span class="chip-label">Date</span><strong>${SEASON_INFO[d.season].name} ${d.day}, Y${d.year}</strong>`;
-    }
-    if (this.weatherEl) {
-      this.weatherEl.innerHTML = `<span class="chip-label">Weather</span><strong>${WEATHER_INFO[d.weather].name}</strong>`;
+      const body = this.clockEl.querySelector('.chip-body');
+      if (body) {
+        const strong = body.querySelector('strong');
+        if (strong) strong.textContent = formatTime(d.minute);
+      }
     }
   }
 
@@ -1466,26 +1863,52 @@ export class GameUI {
     items.forEach((itemId, index) => {
       const slot = el('button', `hotbar-slot${itemId === selected ? ' active' : ''}`);
       slot.type = 'button';
-      slot.setAttribute('aria-label', itemId);
-      const keyLabel = el('span', 'slot-key', index === 9 ? '0' : String(index + 1));
+      const def = ITEMS[itemId];
+      const name = def?.name ?? itemId;
+      const count = this.state.countItem(itemId);
+      // Tools are one-of-a-kind: a quantity would only ever read "1".
+      const stacks = def?.type !== 'tool';
+      const hint = def?.desc ? ` · ${def.desc}` : '';
+      slot.setAttribute(
+        'aria-label',
+        stacks ? `${name}, ${count} left. ${index + 1}` : `${name}. ${index + 1}`
+      );
+      slot.title = stacks ? `${name} ×${count}${hint}` : `${name}${hint}`;
+      const keyLabel = el('span', 'slot-key', String(index + 1));
+      keyLabel.setAttribute('aria-hidden', 'true');
       slot.appendChild(keyLabel);
-      if (itemId === 'hoe' || itemId === 'watering_can' || itemId === 'fertilizer') {
-        slot.appendChild(iconImg(this.icon(itemId), 34, itemId));
-      } else {
-        slot.appendChild(iconImg(this.icon(itemId), 34, itemId));
-        const qty = el('span', 'slot-qty', String(this.state.countItem(itemId)));
+      const icon = iconImg(this.icon(itemId), 40, '');
+      icon.setAttribute('aria-hidden', 'true');
+      slot.appendChild(icon);
+      if (stacks) {
+        const qty = el('span', 'slot-qty', count > 999 ? '999+' : String(count));
+        qty.setAttribute('aria-hidden', 'true');
+        // Running out is worth a colour, not a toast: the pill turns red on
+        // the last few and greys out at zero, so the bar warns before a click.
+        if (count === 0) qty.classList.add('out');
+        else if (count <= 5) qty.classList.add('low');
         slot.appendChild(qty);
       }
+      // Tooltip under the slot: shows on hover and on keyboard focus, so it
+      // is reachable without a mouse.
+      const tip = el('span', 'slot-tip');
+      tip.append(el('strong', undefined, name), el('span', undefined, def?.desc ?? ''));
+      tip.setAttribute('aria-hidden', 'true');
+      slot.appendChild(tip);
       slot.addEventListener('click', () => {
         this.state.selectItem(itemId);
         audio.play('click');
       });
       this.hotbar.appendChild(slot);
     });
-    while (this.hotbar.children.length < 10) {
+    while (this.hotbar.children.length < 8) {
       const empty = el('div', 'hotbar-slot empty');
+      empty.setAttribute('aria-hidden', 'true');
       this.hotbar.appendChild(empty);
     }
+    // A fixed eight slots keeps the bar's width and slot positions steady, so
+    // seeds arriving in the bag never shuffle the tool you were holding.
+    this.hotbar.style.setProperty('--slot-count', '8');
     this.updateSelectedTool();
   }
 
@@ -1764,8 +2187,8 @@ export class GameUI {
       this.openPanel('help');
       return;
     }
-    if (e.key >= '0' && e.key <= '9') {
-      const index = e.key === '0' ? 9 : Number(e.key) - 1;
+    if (e.key >= '1' && e.key <= '8') {
+      const index = Number(e.key) - 1;
       const items = this.state.hotbarItems();
       if (items[index]) {
         this.state.selectItem(items[index]);

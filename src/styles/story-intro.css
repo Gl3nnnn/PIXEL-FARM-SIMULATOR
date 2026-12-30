@@ -1,0 +1,516 @@
+/* ---------------------------------------------------------------------------
+   The prologue: four storybook screens in a carved wood frame.
+   Loaded after main.css so it owns the whole intro.
+   --------------------------------------------------------------------------- */
+
+.story-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 2.4vw, 34px);
+  font-family: 'Pixelify Sans', 'Fredoka', system-ui, sans-serif;
+}
+
+.story-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 30% 40%, rgba(20, 34, 26, 0.72), rgba(6, 12, 9, 0.94) 72%),
+    rgba(6, 12, 9, 0.6);
+  backdrop-filter: blur(7px) saturate(0.85);
+}
+
+/* ---- the frame ---------------------------------------------------------- */
+
+.story-card {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: min(1060px, 97vw);
+  height: min(700px, 90vh);
+  padding: 10px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #5a3b26, #3d2718 58%, #2c1b10);
+  box-shadow:
+    0 2px 0 rgba(255, 214, 150, 0.16) inset,
+    0 -2px 0 rgba(0, 0, 0, 0.42) inset,
+    0 0 0 2px #241409,
+    0 26px 60px rgba(0, 0, 0, 0.6);
+  animation: story-card-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  outline: none;
+}
+
+/* Corner rivets: two small pale studs, one at each visible corner. */
+.story-card::before,
+.story-card::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #c99a5c;
+  box-shadow: 0 0 0 1px #241409, 0 1px 0 rgba(255, 240, 200, 0.5) inset;
+}
+
+.story-card::before {
+  top: 5px;
+  left: 5px;
+}
+
+.story-card::after {
+  right: 5px;
+  bottom: 5px;
+  background: #a87a45;
+}
+
+.story-frame {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #14251b;
+  box-shadow:
+    0 0 0 2px #241409,
+    0 0 0 4px rgba(150, 104, 60, 0.5) inset;
+}
+
+/* ---- the illustration ---------------------------------------------------- */
+
+.story-art {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #101d18;
+  image-rendering: pixelated;
+}
+
+.story-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: story-art-in 0.7s ease-out both;
+}
+
+/* A soft inner shade so the picture settles against the writing panel. */
+.story-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 74%, rgba(12, 22, 16, 0.55)),
+    radial-gradient(115% 85% at 50% 45%, transparent 58%, rgba(8, 16, 12, 0.42));
+}
+
+/* ---- the writing panel --------------------------------------------------- */
+
+.story-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(18px, 2.4vw, 30px) clamp(20px, 3vw, 40px) clamp(16px, 2vw, 26px);
+  overflow: hidden;
+  color: #ecdfc4;
+  background:
+    radial-gradient(120% 80% at 90% 0%, rgba(64, 104, 74, 0.36), transparent 62%),
+    linear-gradient(165deg, #1d3427, #16281d 54%, #12211a);
+  box-shadow: 0 0 0 1px rgba(255, 226, 170, 0.08) inset;
+}
+
+/* Parchment grain: a very faint dot lattice, unchanged at any zoom. */
+.story-copy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image:
+    radial-gradient(rgba(255, 232, 190, 0.9) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+.story-copy > * {
+  position: relative;
+}
+
+.story-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.story-overline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #cdb488;
+  font-family: 'Silkscreen', 'Pixelify Sans', monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.story-overline-line {
+  width: 22px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #cdb488);
+}
+
+.story-tools {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.story-tool,
+.story-skip {
+  position: static;
+  inset: auto;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 2px solid #133026;
+  border-radius: 3px;
+  background: #2b4a37;
+  color: #d8e6c8;
+  font: inherit;
+  font-family: 'Pixelify Sans', system-ui, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 2px 0 #10241a;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.story-tool:hover,
+.story-skip:hover,
+.story-tool:focus-visible,
+.story-skip:focus-visible {
+  background: #375e46;
+  color: #f4ffe2;
+}
+
+.story-tool:active,
+.story-skip:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #10241a;
+}
+
+.story-tool.is-on {
+  background: #e0b254;
+  border-color: #6b4415;
+  color: #2a1a08;
+  box-shadow: 0 1px 0 rgba(255, 245, 210, 0.6) inset, 0 2px 0 #6b4415;
+}
+
+.story-skip {
+  background: transparent;
+  border-color: rgba(205, 180, 136, 0.4);
+  color: #bfae8c;
+}
+
+.story-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(224, 178, 84, 0.45) transparent;
+}
+
+.story-kicker {
+  margin-top: 0;
+  color: #e8b95e;
+  font-family: 'Silkscreen', 'Pixelify Sans', monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.story-title {
+  margin: 6px 0 0;
+  color: #fdf3da;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: clamp(26px, 2.9vw, 40px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.story-text {
+  margin-top: 14px;
+  color: #dbd1b9;
+  font-family: 'Pixelify Sans', 'Fredoka', system-ui, sans-serif;
+  font-size: clamp(14px, 1.12vw, 16px);
+  line-height: 1.62;
+}
+
+.story-paragraph {
+  margin: 0 0 12px;
+}
+
+.story-paragraph:last-child {
+  margin-bottom: 0;
+}
+
+.story-paragraph em {
+  color: #f0e2c2;
+  font-style: italic;
+}
+
+/* The drop cap: a raised first letter that sits on the same baseline grid as
+   the two lines beside it, so there is no gap after the cap. */
+.story-dropcap {
+  display: inline;
+  margin: 0 1px 0 0;
+  color: #e8c46a;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.85em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: -0.11em;
+  letter-spacing: 0;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* ---- the footer ---------------------------------------------------------- */
+
+.story-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: clamp(12px, 2vh, 20px);
+  border-top: 2px solid rgba(205, 180, 136, 0.16);
+}
+
+.story-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.story-dot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid #4d6b52;
+  border-radius: 1px;
+  background: #22382a;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.story-dot.is-done {
+  background: #6f8f5a;
+  border-color: #8fae72;
+}
+
+.story-dot.is-active {
+  background: #e8c46a;
+  border-color: #a9791f;
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 2px rgba(232, 196, 106, 0.24);
+}
+
+.story-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.story-back,
+.story-next {
+  padding: 9px 18px;
+  border: 2px solid #2c1b10;
+  border-radius: 5px;
+  font: inherit;
+  font-family: 'Pixelify Sans', system-ui, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.story-back {
+  background: linear-gradient(180deg, #e8cd9e, #cfae7a);
+  color: #40301c;
+  box-shadow: 0 2px 0 rgba(255, 246, 219, 0.7) inset, 0 3px 0 #8f6f46;
+}
+
+.story-next {
+  min-width: 140px;
+  background: linear-gradient(180deg, #6fae62, #4b8a45);
+  color: #f7ffe9;
+  box-shadow: 0 2px 0 rgba(220, 255, 200, 0.5) inset, 0 3px 0 #2f5c2c;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.story-next.is-begin {
+  background: linear-gradient(180deg, #82c471, #54994b);
+}
+
+.story-back:hover,
+.story-next:hover,
+.story-back:focus-visible,
+.story-next:focus-visible {
+  filter: brightness(1.06);
+}
+
+.story-back:active,
+.story-next:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25) inset;
+}
+
+.story-back.is-hidden {
+  display: none;
+}
+
+.story-key-hint {
+  margin: 10px 0 0;
+  color: #7f9a84;
+  font-family: 'Silkscreen', 'Pixelify Sans', monospace;
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+/* ---- motion -------------------------------------------------------------- */
+
+.story-anim .story-kicker,
+.story-anim .story-title,
+.story-anim .story-paragraph {
+  animation: story-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.story-anim .story-title {
+  animation-delay: 0.04s;
+}
+
+.story-anim .story-paragraph:nth-child(1) {
+  animation-delay: 0.08s;
+}
+
+.story-anim .story-paragraph:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.story-anim .story-paragraph:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+@keyframes story-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes story-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes story-art-in {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- responsive ---------------------------------------------------------- */
+
+@media (max-width: 880px) {
+  .story-card {
+    width: 100%;
+    height: min(760px, 94vh);
+  }
+
+  .story-frame {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 0.62fr) minmax(0, 1.38fr);
+  }
+
+  .story-art::after {
+    background: linear-gradient(180deg, transparent 68%, rgba(12, 22, 16, 0.6));
+  }
+
+  .story-copy {
+    padding: 16px 18px 18px;
+  }
+
+  .story-title {
+    font-size: clamp(22px, 6vw, 30px);
+  }
+
+  .story-text {
+    font-size: 14px;
+    line-height: 1.56;
+  }
+
+  .story-key-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .story-overline {
+    display: none;
+  }
+
+  .story-top {
+    justify-content: flex-end;
+  }
+
+  .story-kicker {
+    margin-top: 4px;
+  }
+
+  .story-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .story-next {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-intro *,
+  .story-art canvas {
+    animation: none !important;
+  }
+}

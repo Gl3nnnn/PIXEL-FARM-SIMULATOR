@@ -1,0 +1,301 @@
+/* ------------------------------------------------------------------------
+   Morning report — the day summary that opens after you sleep.
+
+   Rebuilt as a stack of cards: weather banner, the night's numbers, a luck
+   meter, what is waiting in the field, and the overnight log. Everything
+   sits on the panel's parchment, so the report reads top-to-bottom instead
+   of floating in a full-height sheet with a wall of empty space below.
+   ------------------------------------------------------------------------ */
+
+/* The report is short, so the sheet shrinks to it instead of stretching to a
+   full-height page with a wall of empty parchment under the last card. */
+.panel:has(.report-body) {
+  height: auto;
+}
+
+.panel-body:has(.report-body) {
+  flex: 0 1 auto;
+}
+
+.panel-body .report-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 4px 2px 8px;
+}
+
+/* --- weather banner ---------------------------------------------------- */
+
+.report-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid #8a6a3e;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #f6eccd, #e8d5a6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 3px 0 rgba(90, 66, 32, 0.25);
+}
+
+/* The sky tints the banner so the weather reads before the words do. */
+.report-banner.sunny { background: linear-gradient(160deg, #fdf3cf, #f3d999); }
+.report-banner.cloudy { background: linear-gradient(160deg, #eef1e6, #d6dcc9); }
+.report-banner.rain { background: linear-gradient(160deg, #e5eef4, #c3d6e2); }
+.report-banner.storm { background: linear-gradient(160deg, #dee2ea, #b3bccc); }
+.report-banner.snow { background: linear-gradient(160deg, #f4f8fb, #dbe7ef); }
+.report-banner.wind { background: linear-gradient(160deg, #f0f1e2, #d8dcc4); }
+.report-banner.fog { background: linear-gradient(160deg, #eeece6, #d5d2ca); }
+
+.report-banner .hud-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.report-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.report-banner-text strong {
+  font-size: 17px;
+  line-height: 1.2;
+  color: #2f4a24;
+}
+
+.report-banner-text span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b5636;
+}
+
+/* --- the night in numbers ---------------------------------------------- */
+
+.panel-body .report-body .summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.panel-body .report-body .summary-stat {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid #a9bf85;
+  border-radius: 9px;
+  background: #f3f7e4;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 0 rgba(90, 66, 32, 0.16);
+  text-align: left;
+}
+
+.panel-body .report-body .summary-stat .hud-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.summary-stat-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.panel-body .report-body .summary-value {
+  font-size: 22px;
+  line-height: 1.05;
+  color: #35502a;
+}
+
+.summary-label {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #6b5636;
+}
+
+.panel-body .report-body .summary-stat.bad {
+  border-color: #c58b78;
+  background: #fbeae3;
+}
+
+.panel-body .report-body .summary-stat.bad .summary-value {
+  color: var(--danger);
+}
+
+/* --- spirits meter ------------------------------------------------------ */
+
+.report-luck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 2px solid #c2b184;
+  border-radius: 9px;
+  background: rgba(246, 236, 205, 0.9);
+}
+
+.report-luck-title {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b5636;
+}
+
+.report-luck strong {
+  font-size: 13px;
+  color: #2f4a24;
+}
+
+.report-pips {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.report-pip {
+  width: 16px;
+  height: 9px;
+  border: 1px solid #9c844e;
+  border-radius: 2px;
+  background: #e0d5b8;
+}
+
+.report-pip.on {
+  background: linear-gradient(180deg, #ffd979, #e8a72e);
+  border-color: #8a6a3e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.report-forecast {
+  margin: -4px 2px 0;
+  font-size: 11px;
+  line-height: 1.45;
+  font-style: italic;
+  color: #6b5636;
+}
+
+/* --- waiting for you --------------------------------------------------- */
+
+.report-waiting,
+.report-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 2px solid #c2b184;
+  border-radius: 9px;
+  background: rgba(255, 252, 240, 0.85);
+}
+
+.report-waiting h4,
+.report-log h4 {
+  margin: 0 0 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7a6238;
+}
+
+.report-wait-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #3c3220;
+}
+
+.report-wait-item .hud-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+/* --- overnight log ----------------------------------------------------- */
+
+.report-log-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 0 5px 9px;
+  border-left: 3px solid #b39456;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #3c3220;
+}
+
+.report-log-row + .report-log-row {
+  border-top: 1px solid rgba(156, 132, 78, 0.22);
+}
+
+.report-log-row strong {
+  color: #4a3a22;
+}
+
+.report-log-row strong::after {
+  content: ' —';
+  color: #9c844e;
+}
+
+/* --- footer ------------------------------------------------------------ */
+
+.panel-body .report-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #7a6238;
+}
+
+.panel-body .report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 2px dashed rgba(156, 132, 78, 0.4);
+}
+
+/* --- small screens ----------------------------------------------------- */
+
+@media (max-width: 560px) {
+  .panel-body .report-body {
+    gap: 10px;
+  }
+
+  .panel-body .report-body .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-banner {
+    padding: 10px;
+  }
+
+  .report-banner .hud-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .report-banner-text strong {
+    font-size: 15px;
+  }
+
+  .panel-body .report-actions {
+    justify-content: stretch;
+  }
+
+  .panel-body .report-actions .btn {
+    flex: 1 1 auto;
+  }
+}

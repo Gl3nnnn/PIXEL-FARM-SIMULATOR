@@ -1,4 +1,4 @@
-export const GAME_VERSION = '3.17.0';
+export const GAME_VERSION = '3.32.0';
 
 export interface ChangelogEntry {
   version: string;
@@ -8,6 +8,237 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.32.0',
+    date: 'Dec 8, 2026',
+    title: 'A morning report worth reading',
+    changes: [
+      'The day summary is now a proper morning report: a weather banner with its own icon, the night in numbers, a spirits meter showing the luck of the day, what is already waiting for you, and a clean overnight log.',
+      'The report sheet now shrinks to fit its content, so there is no wall of empty parchment below the last card.',
+      'Overnight messages are split into a labelled part and a description, so each line reads at a glance.',
+      'The TV forecast is folded into the spirits meter instead of repeating as a separate blue box.'
+    ]
+  },
+  {
+    version: '3.31.0',
+    date: 'Dec 8, 2026',
+    title: 'Fences that face the right way',
+    changes: [
+      'The left and right edges of every field were a stack of front-facing fences, so a column of them read as a ladder seen from the side. They are a true side-on run of rails now, with narrow posts only where tiles meet.',
+      'An older release was still being served from the browser cache, which is why some fences looked white next to the new brown ones. The offline cache name was bumped, so old artwork can never come back.',
+      'Both edges of a field now use the same timber tones, so no fence stands out as brighter or older than its neighbours.'
+    ]
+  },
+  {
+    version: '3.30.0',
+    date: 'Dec 8, 2026',
+    title: 'Graphic errors hunted down',
+    changes: [
+      'The fences were white pickets, so a field ringed with them stacked into a bright ladder that looked like a grid error over the grass. They are warm timber rails with two posts now, and the upright side pieces match them.',
+      'Night did not look like night. The dark wash sat at a layer below every ground tile, tree, fence and building - all of which use map coordinates for depth - so a 9:41 PM field looked exactly like noon. The wash now sits above the whole world, and it is stronger too.',
+      'The farmer had a hard white disc under his feet after dark. That was a light pool whose brightness fell off too fast for the texture size; it now fades through six gentle steps into a soft halo.',
+      'The pond was drawn with a vertical gradient on every tile, so stacked tiles showed seams and the water read as a grid of blue blocks. The surface is one flat colour now and the drifting wavelets carry the motion.',
+      'The tool rail was a wide cream slab with three nearly invisible empty sockets. It now hugs its eight slots, and an empty slot still looks like a carved socket you can count.',
+      'The mini-map lost its hover shadow to a malformed rule - a border value had been written inside the shadow list, which invalidates the whole declaration.',
+      'Stars moved above the world with the night wash, so they are no longer hidden behind the trees.',
+    ],
+  },
+  {
+    version: '3.29.0',
+    date: 'Dec 8, 2026',
+    title: 'Fireflies at dusk',
+    changes: [
+      'Fireflies now come out at dusk instead of only once it is fully dark. They rise from about 5pm, are thickest through the evening, and thin away after midnight - which is when real ones fly.',
+      'They gather around the farmer and follow you across the farm, so there is always something glowing nearby rather than a scatter you may never walk up to.',
+      'Each one loops a slow wandering circle and blinks on its own rhythm, so the swarm sparkles unevenly instead of pulsing in time.',
+      'They avoid ponds, fences and buildings, and they keep off open water and rooftops.',
+      'Rain thins them to about a third and a storm hides them completely; they also dim as the night wears on.',
+      'All eighteen of their positions are worked out in one pass each frame with no tweens, so the dusk swarm costs less than the old hover animation it replaced.'
+    ]
+  },
+  {
+    version: '3.28.0',
+    date: 'Dec 8, 2026',
+    title: 'A farm that moves',
+    changes: [
+      'Butterflies now wander the meadow. Before, each one drifted a few pixels from a fixed spot and turned back; now each one picks a fresh patch of grass, flies there in a slow curve, and sets off again, so the farm has traffic instead of ornaments.',
+      'Pollen drifts across the farm in spring, summer and autumn. Tiny warm motes float upwind through the light, fading in and out, and they thin to a trickle in rain and stop in winter and snow.',
+      'Wind now stirs the pollen as well as the falling leaves, so a windy day reads as a windy day at a glance.',
+      'Butterflies now fly in every season except winter, not just spring and summer.',
+      'Crops already swayed, animals already wandered and the pond already ripples - those are untouched, so the new life adds to them rather than replacing them.'
+    ]
+  },
+  {
+    version: '3.27.0',
+    date: 'Dec 8, 2026',
+    title: 'A farm that reads at a glance',
+    changes: [
+      'The meadow was repainted: broad sun pools instead of confetti dots, blades that grow in tufts from a shared root, and a daisy or clover on only some tiles. Grass now reads as a lit meadow rather than static noise.',
+      'Paths became trodden earth: a warm mid-brown with a lighter worn band down the middle, 1-pixel grit, buried pebbles with a lit top and a shadow under, and moss creeping in at the edges where the path meets the grass.',
+      'Every menu button got real depth: a dark wood outline, a four-stop bevel from cream to tan, an inner top highlight and side shading, and a solid 3-pixel foot so the buttons sit on the plate instead of floating as pale slabs.',
+      'Field price signs gained more breathing room and a softer cream card, so the name and the price read as two clear lines.',
+    ]
+  },
+  {
+    version: '3.26.0',
+    date: 'Dec 8, 2026',
+    title: 'A farm you can stand back and admire',
+    changes: [
+      'The title screen farm was repainted at a larger pixel grid: rolling hills with field patches and a conifer treeline, a hazy blue ridge with a distant village spire, a pond with depth bands, lily pads, reeds and a sun glint, and a hard-working farmstead with lit windows, a hay bale and a flower box.',
+      'The sun lost its cross-shaped rays and grey halo; it is now a warm core in clean steps that sits quietly in the sky.',
+      'The track now sweeps to the barn door instead of wandering into the pond, and the pasture edge rolls gently instead of cutting a straight line across the scene.',
+      'Grass is dappled in soft patches rather than speckled with noise, and a hedgerow follows the crest of the field.',
+      'A flock of birds crosses the sky above the farm, and the pond glitter breathes on the water.',
+      'The PIXEL FARM letters lost their blue colour fringe, and the panel scrim is lighter so the farm stays bright behind it.',
+      'The whole start panel is tightened on short windows, so the patch notes and the scroll hint both fit inside the wooden frame at 720p.'
+    ]
+  },
+  {
+    version: '3.25.0',
+    date: 'Dec 8, 2026',
+    title: 'A story told with moving pictures',
+    changes: [
+      'All four opening scenes were repainted from scratch with far more detail: a candlelit room with a framed picture, a teacup, an inkwell and a quill; a valley road with a church spire, fences, fields and sheep country; a moonlit farmhouse with a treeline, a bare tree and a worn path; and sunrise over furrows with a barn, a distant village and birds.',
+      'The pictures now move. The candle flame flickers, steam rises off the teacup and dust drifts through the lamplight; chimney smoke curls and birds cross the sky; fireflies wander the night yard and stars twinkle; mist lifts off the morning furrows and the dew glints.',
+      'Only the moving details are redrawn each frame - the scene itself is painted once and copied, so the animation costs almost nothing.',
+      'The whole story was rewritten longer and warmer, with more of the valley, the old farmer and the promise of the first morning.',
+      'Auto now waits 26 seconds a page, so there is time to read the longer text before it turns.',
+      'The wide sun halos are dithered instead of flat bands, so sunrise and sunset glow softly rather than showing pale blocks across the sky.',
+      'If your device asks for reduced motion, the pictures stay still and show one settled frame instead.',
+      'The animation stops when you leave the intro, so nothing keeps drawing in the background.',
+    ]
+  },
+  {
+    version: '3.24.0',
+    date: 'Dec 8, 2026',
+    title: 'A prologue told in pictures',
+    changes: [
+      'The four opening screens are now real pixel art, each painted once on a small canvas and scaled up sharp: a candlelit room with the letter and brass key, a golden-hour road back to the valley, the moonlit farmhouse with its lamp still lit, and sunrise over fresh furrows.',
+      'All four chapters got richer story copy, and the chapter titles and kickers are unchanged.',
+      'The opening letter no longer leaves a gap after the big first letter - it now sits on the same line as the words that follow.',
+      'The whole sequence lives in a dark wooden frame with corner studs, and the writing panel is deep green parchment with a faint grain.',
+      'Skip intro moved into the top corner beside two new tools: Auto, which turns the pages on its own, and Read aloud, which reads the page using your browser voice where it is available.',
+      'Back and Continue are proper pixel buttons now, and the last screen turns its button into Design your farmer in a brighter green.',
+      'The step dots mark the pages you have already read, and Escape skips the intro from anywhere.',
+      'On a narrow screen the picture stacks above the words instead of shrinking beside them.'
+    ]
+  },
+  {
+    version: '3.23.0',
+    date: 'Dec 8, 2026',
+    title: 'A farmer designer carved from wood',
+    changes: [
+      'The character creator is now a parchment sheet inside a dark wooden frame, with the title screen softly blurred behind it.',
+      'The preview stands on a round grass-and-dirt pedestal and you can pick a size with the zoom button in its corner.',
+      'Direction buttons and an Idle/Walk pose switch sit beside the farmer, and the six step tabs carry their own pixel icons with a green check once a step is done.',
+      'A dice button rolls a name, with Cozy, Botanical, Classic and Whimsical name lists a tap away.',
+      'Surprise me can now lock skin, hair, face, clothes or the hat, so the random roll leaves the layers you like alone.',
+      'You can save this farmer as a preset and apply or delete it later, kept on this device.',
+      'New choices to pick from: fantasy skin tints, eight more hair colours, three more eye colours, Sparkle and Calm eye shapes, Mole and Dimples face details, Sideburns, It/Its and Any pronouns.',
+      'The look is still the same farmer you walk around in, redrawn live as you change it.',
+    ],
+  },
+  {
+    version: '3.22.0',
+    date: 'Dec 8, 2026',
+    title: 'A title screen painted by hand',
+    changes: [
+      'The whole farm scene behind the menu is real pixel art now: rolling hills with sunlit crests, drifting clouds, a shimmering pond with lily pads and reeds, fruit trees, a lit farmhouse, a red barn, and sheep and chickens on the grass.',
+      'It is painted once at a fixed art size and scaled up with sharp edges, so nothing looks blurred on a big screen.',
+      'The menu panel became a parchment sheet inside a dark wooden frame with corner rivets and a soft shadow, and the farm no longer blackens behind it.',
+      'The five buttons are carved wooden keys with pixel bevels and their own little icons, and Continue stands out in richer forest green.',
+      'PIXEL FARM is set in a chunky pixel display font with a carved green outline, and the tagline sits under it in crisp pixel type.',
+      'Patch notes use a pixel body font with roomier lines, so every bullet finishes cleanly, and the whole panel now fits a 16:9 window without its bottom edge sliding off.',
+    ],
+  },
+  {
+    version: '3.21.0',
+    date: 'Dec 8, 2026',
+    title: 'Moonlit nights you can see',
+    changes: [
+      'Night used to stack three dark layers, which turned the whole farm nearly black. It is now one soft blue moonlit wash, so grass, fences, paths, ponds, crops and animals all stay easy to see.',
+      'A pale pool of moonlight travels with your farmer after dark, so you are always readable against the darker fields.',
+      'Stars fade in across the upper sky at night and twinkle slowly.',
+      'Fireflies now carry a warm halo, so they glow instead of looking like a single loose pixel.',
+      'Dawn is a gentle golden wash, midday stays bright with only a hint of warmth, and sunset deepens to amber before the blue of night.',
+      'The dark edge of the screen is much lighter, so the corners no longer swallow the farm.',
+      'Rain, storms and fog darken the world far less than before, and the lighting still changes smoothly with the in-game clock.',
+      'HUD panels keep their cream colour and full brightness at every hour, and the corner map stays vivid.',
+    ],
+  },
+  {
+    version: '3.20.0',
+    date: 'Dec 8, 2026',
+    title: 'A tidier bar, a smarter map and eight tool slots',
+    changes: [
+      'The top bar no longer pushes the Store button off the screen: the buttons now share their own full-width row, and every name stays readable.',
+      'The map and the Today list now sit below the bar at every window size, measured from the bar itself instead of a guess.',
+      'The Today list folds to a single line and still shows how much is left to do.',
+      'The corner map outlines each field and colours them by state: yours, ready to harvest, or not bought yet. Hover it for a legend.',
+      'The corner map can be hidden with its cross, and the Map tab in the corner brings it back.',
+      'A field price in the top bar now shows a coin, and a level shows experience, so the number tells you what it is counting.',
+      'The hotbar is a fixed eight slots with number keys 1 to 8, matching the bar you see.',
+      'Tool counts turn amber on the last few and red at zero, and an empty tool fades its art.'
+    ]
+  },
+  {
+    version: '3.19.0',
+    date: 'Dec 8, 2026',
+    title: 'A HUD with artwork and a map',
+    changes: [
+      'The top bar now opens with your farmer: a portrait in a little framed porthole, your name and level, the experience bar and energy, all in one plate.',
+      'Coins, date, time and weather each got a hand-drawn pixel icon, so the numbers read at a glance instead of needing the small labels.',
+      'All eight menu buttons carry pixel art of their own — an awning for the Store, a stall for the Market, a satchel for the Bag, a hammer over a house for Build, a clipboard for Quests, a help badge, a menu grid and a crescent moon for Sleep.',
+      'A small farm map now sits in the bottom-right corner with a gold dot showing where you stand. Click it, or press Enter on it, to open the full map.',
+      'A Today tracker under the top bar lists your dailies with progress bars. It folds to a single tab with one tap, and starting folded on phones so it never covers the field.',
+      'Locked fields only show their price when you walk close, instead of covering every plot with a pricetag.',
+      'Hotbar slots got bigger art, a cream quantity pill, a gold lift on the tool you hold, and a tooltip with the item name and what it does on hover or keyboard focus.',
+      'Tools no longer show a pointless "1" in the corner, and the fertilizer count is visible again.',
+      'Menu buttons now lift and warm on hover, press down when clicked, and show a gold focus ring for keyboard players.'
+    ]
+  },
+  {
+    version: '3.18.3',
+    date: 'Dec 7, 2026',
+    title: 'One tidy strip on top',
+    changes: [
+      'The farmer level plate was pinned to the far right while the coins plate hugged the left, leaving a wide empty hole between them. Above tablet size the level plate is now one flat line — level and xp, energy, then the next-unlock teaser — so the row fills edge to edge with real information.',
+      'Both top plates now share the same height, so the bar reads as a single strip instead of two boxes of different sizes.',
+      'On phones the plate goes back to a stacked block, because one line does not fit on a narrow screen.',
+      'Menu button labels get slightly more room back at tablet width, since the shortcut keys step aside there.',
+    ]
+  },
+  {
+    version: '3.18.2',
+    date: 'Dec 7, 2026',
+    title: 'A bar that hugs its content',
+    changes: [
+      'The top plates were locked to fixed widths, so they stretched into wide slabs with a big empty gap inside them. They now shrink-wrap to what they hold, and only the farmer-level plate keeps a set width so its bars stay readable.',
+      'An old style rule capped the menu strip at 640 pixels, which is why the buttons huddled on the left with dead cream space beside them. The menu now takes the whole remaining row.',
+      'All eight menu buttons share the width evenly at every screen size, so the bar reads as one toolbar instead of loose buttons with gaps between them.',
+    ]
+  },
+  {
+    version: '3.18.1',
+    date: 'Dec 7, 2026',
+    title: 'Sleep never falls off the bar',
+    changes: [
+      'The nav row needs about 1320 pixels to hold nine buttons and their badges. Anything narrower pushed the last button — Sleep — over the right edge, which is what the cut-off bar showed.',
+      'The nav now moves to its own full-width row below 1440 pixels instead of 1100, so the buttons get the whole width and every one stays on screen.',
+      'Reminder badges were being clipped by an old rule that made the nav strip a scroll container. They now float clear of the button corner, and the plate leaves room for them.',
+      'Update notes in the main menu showed “Invalid Date” under every version. The date is already written as readable text, so it is shown as-is instead of being parsed and failing.',
+    ]
+  },
+  {
+    version: '3.18.0',
+    date: 'Dec 7, 2026',
+    title: 'The top bar holds still',
+    changes: [
+      'The top bar is now a fixed three-track grid instead of a wrapping flex row, so the nav buttons can no longer run off the right edge of the screen.',
+      'The coins, date, time and weather chips sit in four fixed columns, and the clock has its own reserved width, so going from 9:55 to 10:05 no longer nudges the buttons beside it.',
+      'The clock tick used to redraw the date and weather chips too, twice a second. Only the clock refreshes now.',
+    ]
+  },
   {
     version: '3.17.0',
     date: 'Dec 6, 2026',

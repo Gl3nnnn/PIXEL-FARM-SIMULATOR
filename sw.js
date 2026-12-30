@@ -3,8 +3,11 @@
    timeout) and fall back to the cached copy offline; built assets are
    cache-first because their file names already change every release.
    Save data is never touched here - it lives in IndexedDB, which the
-   service worker cannot see. */
-const CACHE = 'pixel-farm-v2';
+   service worker cannot see.
+
+   Bump CACHE on any change to how the game looks: the activate step deletes
+   every older cache, so a stale shell can never keep serving old artwork. */
+const CACHE = 'pixel-farm-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

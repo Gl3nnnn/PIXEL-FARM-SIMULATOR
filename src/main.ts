@@ -1,12 +1,26 @@
 ﻿import Phaser from 'phaser';
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/fredoka/index.css';
+// Pixel display + pixel body faces, used by the title screen.
+import '@fontsource/silkscreen/400.css';
+import '@fontsource/silkscreen/700.css';
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/600.css';
 import './styles/main.css';
 import './styles/accessibility.css';
 import './styles/neighbours.css';
 // Imported last on purpose: this file owns the in-game HUD layout outright,
 // so the older HUD layers in main.css can no longer fight over it.
 import './styles/hud-layout.css';
+// ...and this one dresses that layout: the player plate, icon chips, corner
+// map and quest tracker. It must come after hud-layout.css.
+import './styles/hud-modern.css';
+// The title screen's own hand-crafted pixel-art layer, loaded last of all.
+import './styles/title-screen.css';
+import './styles/farmer-designer.css';
+import './styles/story-intro.css';
+// The morning report's card layout, loaded last so it owns the day summary.
+import './styles/morning-report.css';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
 import { GameScene } from './game/scenes/GameScene';

@@ -13,6 +13,22 @@ import {
 import { formatDate, formatNumber } from '../systems/util';
 import type { SaveData, SaveSlotInfo, Settings } from '../types';
 import { button, confirmDialog, el } from './uiKit';
+import { menuIcon } from './menuIcons';
+
+/**
+ * Puts a small pixel icon in front of a button's label while keeping the label
+ * as the button's accessible name (the icon is purely decorative).
+ */
+function withIcon(btn: HTMLButtonElement, icon: Parameters<typeof menuIcon>[0]): HTMLButtonElement {
+  const label = btn.textContent ?? '';
+  btn.textContent = '';
+  const img = el('img', 'menu-btn-icon');
+  img.src = menuIcon(icon);
+  img.alt = '';
+  img.setAttribute('aria-hidden', 'true');
+  btn.append(img, el('span', 'menu-btn-label', label));
+  return btn;
+}
 
 function saveLevel(data: SaveData): number {
   return levelFromXp(Object.values(data.xp).reduce((total, xp) => total + xp, 0));
@@ -130,26 +146,38 @@ export class MainMenu {
       }
     });
     continueBtn.classList.add('menu-btn-main');
-    buttons.appendChild(continueBtn);
+    buttons.appendChild(withIcon(continueBtn, 'continue'));
     buttons.appendChild(
-      button('New Game', {
-        onClick: () => this.showSlots('new')
-      })
+      withIcon(
+        button('New Game', {
+          onClick: () => this.showSlots('new')
+        }),
+        'new'
+      )
     );
     buttons.appendChild(
-      button('Load Game', {
-        onClick: () => this.showSlots('continue')
-      })
+      withIcon(
+        button('Load Game', {
+          onClick: () => this.showSlots('continue')
+        }),
+        'load'
+      )
     );
     buttons.appendChild(
-      button('How to Play', {
-        onClick: () => this.showHelp()
-      })
+      withIcon(
+        button('How to Play', {
+          onClick: () => this.showHelp()
+        }),
+        'help'
+      )
     );
     buttons.appendChild(
-      button('Settings', {
-        onClick: () => this.showSettings()
-      })
+      withIcon(
+        button('Settings', {
+          onClick: () => this.showSettings()
+        }),
+        'settings'
+      )
     );
     panel.appendChild(buttons);
     panel.appendChild(this.buildUpdateBoard());
@@ -193,17 +221,9 @@ export class MainMenu {
       title.appendChild(el('span', 'update-title', entry.title));
       if (entry.version === GAME_VERSION) title.appendChild(el('span', 'pill good', 'Latest'));
       item.appendChild(title);
-      item.appendChild(
-        el(
-          'span',
-          'update-date',
-          new Date(`${entry.date}T00:00:00`).toLocaleDateString(undefined, {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          })
-        )
-      );
+      // entry.date is already a readable label ("Dec 7, 2026"); parsing it
+      // with an appended time produced "Invalid Date" on every entry.
+      item.appendChild(el('span', 'update-date', entry.date));
       const changes = el('ul', 'update-changes');
       for (const change of entry.changes) changes.appendChild(el('li', undefined, change));
       item.appendChild(changes);

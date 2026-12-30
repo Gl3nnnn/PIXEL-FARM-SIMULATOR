@@ -1,0 +1,1405 @@
+/* ==================================================================
+   MODERN PIXEL-ART HUD
+   ------------------------------------------------------------------
+   Imported after hud-layout.css, which sets the geometry that came
+   before this redesign. This file finishes the job: it dresses the new
+   player plate, the icon chips, the corner map and the quest tracker,
+   and it re-sets the top grid so the four plates sit in one clean bar.
+
+   The bar reads left to right as the player's story:
+     who you are  →  what you have  →  what is next  →  what you can do
+   ================================================================== */
+
+:root {
+  --hud-wood: #8a5a2b;
+  --hud-wood-dark: #5e3a17;
+  --hud-wood-light: #b98449;
+  --hud-gold: #f3c93f;
+  --hud-gold-dark: #c8912a;
+  --hud-plate: linear-gradient(180deg, #fffaf0 0%, #f7e8c4 100%);
+  --hud-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  /* outer frame of every plate: two pixels of wood, then a soft drop */
+  --hud-frame:
+    2px solid var(--hud-wood),
+    0 3px 0 rgba(94, 58, 23, 0.35),
+    0 9px 18px rgba(20, 30, 10, 0.22);
+}
+
+/* ---------------------------------------------------------- top bar grid */
+
+.hud-top {
+  grid-template-columns:
+    auto /* the farmer */
+    auto /* coins, date, time, weather */
+    minmax(0, 1fr) /* next unlock */
+    auto; /* the nav */
+  align-items: stretch;
+  gap: 7px;
+}
+
+/* one plate look for every cluster, so the bar is a single strip */
+.hud-cluster {
+  border: 2px solid var(--hud-wood);
+  border-radius: 13px;
+  background: var(--hud-plate);
+  box-shadow: var(--hud-frame), var(--hud-inset);
+  color: var(--hud-ink);
+}
+
+/* ------------------------------------------------------ the farmer plate */
+
+.hud-cluster.player-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  min-width: 0;
+}
+
+/* the portrait sits in its own little porthole, like a wooden frame */
+.hud-avatar {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 40px;
+  border: 2px solid var(--hud-wood-dark);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 18%, #bfe08a 0%, #8ec25c 45%, #5f9b3c 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+  overflow: hidden;
+}
+
+.hud-avatar-img {
+  display: block;
+  width: 26px;
+  height: 39px;
+  object-fit: contain;
+  object-position: bottom center;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.28));
+}
+
+.hud-avatar::after {
+  /* a soft ground line so the farmer is standing, not floating */
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(47, 84, 28, 0.4);
+}
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  width: 132px;
+}
+
+.player-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.player-info .level-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--hud-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* xp track: a carved channel with a green fill and a gold tip */
+.player-info .level-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(94, 58, 23, 0.22);
+  box-shadow: inset 0 1px 2px rgba(60, 38, 12, 0.35);
+  overflow: hidden;
+}
+
+.player-info .level-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6fa957 0%, #a8d06b 68%, #f3c93f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* energy: label, thin channel, count — one tight line under the xp */
+.player-info .energy-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: var(--hud-ink);
+  white-space: nowrap;
+}
+
+.player-info .energy-chip .energy-label {
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hud-ink-soft);
+}
+
+.player-info .energy-chip .energy-bar {
+  flex: 1 1 auto;
+  min-width: 16px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(94, 58, 23, 0.22);
+  overflow: hidden;
+}
+
+.player-info .energy-chip .energy-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6fa957, #a8d06b);
+}
+
+.player-info .energy-chip.low .energy-fill,
+.player-info .energy-chip.empty .energy-fill {
+  background: linear-gradient(90deg, #c45742, #e08a5a);
+}
+
+/* --------------------------------------------------------- stat chips */
+
+.hud-cluster.farm-stats {
+  grid-template-columns: repeat(4, max-content);
+  align-items: stretch;
+  padding: 3px 5px;
+}
+
+.hud-cluster.farm-stats .hud-chip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 0;
+  border-right: 1px solid rgba(138, 90, 43, 0.22);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+
+.hud-cluster.farm-stats .hud-chip:last-child {
+  border-right: 0;
+}
+
+/* the little icon sits in a cream notch, like a stamped token */
+.hud-chip .hud-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 rgba(94, 58, 23, 0.25));
+}
+
+.chip-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.hud-chip .chip-label {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: var(--hud-ink-soft);
+}
+
+.hud-chip strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--hud-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* coins are the number players watch most: give them the gold */
+.hud-chip.coins strong {
+  color: #8a5f12;
+}
+
+/* the clock is the one value that ticks: reserve its width so the plate
+   never breathes in and out as the minutes change */
+.hud-chip.clock .chip-body {
+  min-width: 8ch;
+}
+
+/* ------------------------------------------------------ next unlock plate */
+
+.hud-cluster.level-cluster {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  width: auto;
+  min-width: 0;
+  padding: 4px 12px;
+}
+
+.level-cluster .next-unlock {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 9px;
+  color: var(--hud-ink-soft);
+  white-space: nowrap;
+}
+
+.level-cluster .next-unlock .next-unlock-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hud-ink-soft);
+}
+
+.level-cluster .next-unlock .next-unlock-bar {
+  flex: 1 1 auto;
+  min-width: 30px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(94, 58, 23, 0.2);
+  box-shadow: inset 0 1px 2px rgba(60, 38, 12, 0.3);
+  overflow: hidden;
+}
+
+.level-cluster .next-unlock .next-unlock-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d8a43e, #f3c93f 55%, #ffe89a 100%);
+}
+
+.level-cluster .next-unlock strong {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--hud-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ nav bar */
+
+.hud-cluster.hud-buttons {
+  gap: 5px;
+  padding: 4px 5px;
+  align-items: center;
+  overflow: visible;
+}
+
+/* every button: same height, same frame, an icon above nothing else */
+.hud-buttons > .hud-btn,
+.hud-buttons > .btn,
+.hud-buttons .nav-more-button {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: calc(var(--hud-unit) - 6px);
+  padding: 0 9px;
+  border: 2px solid #6d4520;
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, #fff6e0 0%, #f0d9a8 42%, #ddbd82 76%, #c9a468 100%);
+  color: #40290f;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -3px 0 rgba(122, 78, 33, 0.3),
+    inset 2px 0 0 rgba(255, 255, 255, 0.35),
+    inset -2px 0 0 rgba(122, 78, 33, 0.13),
+    0 3px 0 #6d4520,
+    0 5px 8px rgba(40, 26, 10, 0.28);
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 90ms ease;
+}
+
+/* the button art: crisp, and tinted so it sits in the wood */
+.hud-buttons .hud-btn .hud-icon,
+.hud-buttons .nav-more-button .hud-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.55));
+}
+
+.hud-buttons .hud-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* hover: the plate lifts a little and warms up */
+.hud-buttons > .hud-btn:hover:not(:disabled),
+.hud-buttons > .btn:hover:not(:disabled),
+.hud-buttons .nav-more-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff4d8 0%, #efd9a8 55%, #dfc188 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(138, 90, 43, 0.18),
+    0 3px 0 rgba(94, 58, 23, 0.4),
+    0 6px 12px rgba(94, 58, 23, 0.2);
+  transform: translateY(-1px);
+}
+
+/* press: it goes back down onto the wood */
+.hud-buttons > .hud-btn:active:not(:disabled),
+.hud-buttons > .btn:active:not(:disabled),
+.hud-buttons .nav-more-button:active:not(:disabled) {
+  background: linear-gradient(180deg, #ddc396 0%, #cbb079 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(94, 58, 23, 0.4),
+    0 0 0 rgba(0, 0, 0, 0);
+  transform: translateY(1px);
+}
+
+.hud-buttons > .hud-btn:focus-visible,
+.hud-buttons > .btn:focus-visible,
+.hud-buttons .nav-more-button:focus-visible {
+  outline: 3px solid #ffd76a;
+  outline-offset: 1px;
+}
+
+/* Sleep ends the day, so it alone gets the gold plate */
+.hud-buttons > .btn.primary,
+.hud-buttons > .sleep-btn {
+  border-color: #8a5f12;
+  background: linear-gradient(180deg, #ffe89a 0%, #f3c93f 55%, #d8a43e 100%);
+  color: #3b2a07;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 0 rgba(138, 95, 18, 0.3),
+    0 2px 0 rgba(107, 74, 10, 0.5);
+}
+
+.hud-buttons > .btn.primary:hover:not(:disabled),
+.hud-buttons > .sleep-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff4b8 0%, #ffd76a 55%, #e4b455 100%);
+}
+
+/* the shortcut cap is decoration: it yields its room to a label */
+.hud-buttons .hud-btn .keycap {
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: #7d6231;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* badges sit proud of the corner, never on a label */
+.hud-buttons .reminder-badge {
+  top: -5px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  font-size: 9px;
+  line-height: 15px;
+  border: 1.5px solid #fff8e6;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e8635c, #c33c35);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(120, 20, 15, 0.5);
+  box-shadow: 0 2px 5px rgba(80, 20, 15, 0.4);
+}
+
+/* --------------------------------------------------------- quest tracker */
+
+.quest-tracker {
+  position: absolute;
+  top: calc(var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-unit) + 14px);
+  left: calc(var(--hud-pad) + env(safe-area-inset-left, 0px));
+  width: 190px;
+  padding: 4px;
+  border: 2px solid var(--hud-wood);
+  border-radius: 12px;
+  background: var(--hud-plate);
+  box-shadow: var(--hud-frame), var(--hud-inset);
+  color: var(--hud-ink);
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.quest-tracker.hidden {
+  display: none;
+}
+
+.quest-tracker-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--hud-ink);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.quest-tracker-head .hud-icon {
+  width: 13px;
+  height: 13px;
+  image-rendering: pixelated;
+}
+
+.quest-tracker-title {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.quest-tracker-chevron {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--hud-ink-soft);
+  transition: transform 140ms ease;
+}
+
+.quest-tracker.collapsed .quest-tracker-chevron {
+  transform: rotate(-90deg);
+}
+
+.quest-tracker.collapsed .quest-tracker-body {
+  display: none;
+}
+
+.quest-tracker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 2px 1px;
+}
+
+/* each row: title and count above a slim progress channel */
+.quest-tracker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 6px;
+  padding: 3px 5px 4px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(138, 90, 43, 0.16);
+}
+
+.quest-tracker-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--hud-ink);
+}
+
+.quest-tracker-row-count {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--hud-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.quest-tracker-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(94, 58, 23, 0.2);
+  overflow: hidden;
+}
+
+.quest-tracker-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6fa957, #a8d06b);
+}
+
+/* done rows turn gold: they read as a reward waiting, not work left */
+.quest-tracker-row.done {
+  background: linear-gradient(180deg, #fff3c9, #ffe6a0);
+  box-shadow: inset 0 0 0 1.5px rgba(200, 145, 42, 0.5);
+}
+
+.quest-tracker-row.done .quest-tracker-row-count {
+  color: #8a5f12;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.quest-tracker-row.done .quest-tracker-fill {
+  background: linear-gradient(90deg, #d8a43e, #f3c93f);
+}
+
+/* ------------------------------------------------------------ mini map */
+
+.mini-map {
+  position: absolute;
+  right: calc(var(--hud-pad) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--hud-slot) + 30px + env(safe-area-inset-bottom, 0px));
+  width: calc(3px * 64 + 8px);
+  height: calc(3px * 48 + 8px);
+  padding: 4px;
+  border: 2px solid var(--hud-wood);
+  border-radius: 10px;
+  background: var(--hud-plate);
+  box-shadow: var(--hud-frame), var(--hud-inset);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 3;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.mini-map:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    2px solid var(--hud-wood),
+    0 4px 0 rgba(94, 58, 23, 0.35),
+    0 10px 18px rgba(20, 30, 10, 0.26);
+}
+
+.mini-map:focus-visible {
+  outline: 3px solid #ffd76a;
+  outline-offset: 2px;
+}
+
+.mini-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
+
+/* the farmer's dot: white ring so it reads on grass, water and field alike */
+.mini-map-player {
+  position: absolute;
+  border-radius: 999px;
+  background: #ffd76a;
+  box-shadow:
+    0 0 0 1.5px #fff8e6,
+    0 0 0 3px rgba(94, 58, 23, 0.55);
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------- hotbar */
+
+.hotbar-slot {
+  position: relative;
+  border: 2px solid rgba(138, 90, 43, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fdf7e6 0%, #efe2c2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 0 rgba(138, 90, 43, 0.12);
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    box-shadow 120ms ease,
+    transform 90ms ease;
+}
+
+.hotbar-slot img {
+  width: 76%;
+  height: 76%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 1px rgba(74, 51, 25, 0.25));
+}
+
+.hotbar-slot:hover {
+  border-color: var(--hud-wood);
+  background: linear-gradient(180deg, #fffcf0 0%, #f5e9cd 100%);
+  transform: translateY(-1px);
+}
+
+/* the held tool: gold frame, warm face, and a lift so it reads at a glance */
+.hotbar-slot.active {
+  border-color: #8a5f12;
+  background: linear-gradient(180deg, #fff1bd 0%, #f7d97a 55%, #e9c15f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(138, 95, 18, 0.2),
+    0 0 0 2px rgba(243, 201, 63, 0.5),
+    0 3px 8px rgba(138, 95, 18, 0.3);
+  transform: translateY(-2px);
+}
+
+.hotbar-slot.active::after {
+  /* a little gold pointer under the held slot */
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 7px;
+  height: 5px;
+  transform: translateX(-50%);
+  background: #c8912a;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.hotbar-slot .slot-key {
+  top: 0;
+  left: 3px;
+  font-size: 7.5px;
+  font-weight: 800;
+  color: rgba(122, 82, 48, 0.65);
+}
+
+/* quantity: a cream pill so a two-digit stack never smears into the art */
+.hotbar-slot .slot-qty {
+  right: 2px;
+  bottom: 1px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: rgba(255, 248, 230, 0.9);
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--hud-ink);
+  text-shadow: none;
+}
+
+.hotbar-slot.empty {
+  background: rgba(255, 248, 230, 0.42);
+  border-style: dashed;
+  border-color: rgba(138, 90, 43, 0.28);
+  box-shadow: none;
+}
+
+/* tooltip: appears above the slot on hover and on keyboard focus */
+.slot-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 168px;
+  padding: 5px 8px;
+  border: 2px solid var(--hud-wood);
+  border-radius: 9px;
+  background: var(--hud-plate);
+  color: var(--hud-ink);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 4px 10px rgba(20, 30, 10, 0.28);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+  transition: opacity 130ms ease, transform 130ms ease;
+  z-index: 12;
+}
+
+.slot-tip strong {
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.hotbar-slot:hover .slot-tip,
+.hotbar-slot:focus-visible .slot-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* the tool label above the bar: a small wooden sign */
+.selected-tool {
+  padding: 3px 12px;
+  border: 2px solid var(--hud-wood);
+  border-radius: 999px;
+  background: var(--hud-plate);
+  color: var(--hud-ink);
+  font-size: 9.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 0 rgba(94, 58, 23, 0.28);
+}
+
+/* -------------------------------------------------------- breakpoints */
+
+/* Below 1440 the nav gets its own row so all nine buttons keep a usable
+   width. The other three plates stay on the first row. */
+@media (max-width: 1440px) {
+  .hud-top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 6px;
+  }
+
+  .hud-cluster.player-cluster {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .hud-cluster.farm-stats {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .hud-cluster.level-cluster {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: stretch;
+    min-width: 150px;
+  }
+
+  .hud-cluster.hud-buttons {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* the tracker and the map have a shorter first row to clear */
+  .quest-tracker {
+    top: calc(
+      var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-unit) * 2 + 20px
+    );
+  }
+}
+
+/* Tablet: the next-unlock teaser is the first thing to go, because the
+   player plate already shows progress toward the next level. */
+@media (max-width: 1100px) {
+  .hud-cluster.level-cluster {
+    display: none;
+  }
+
+  .hud-top {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .quest-tracker {
+    top: calc(
+      var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-unit) * 2 + 16px
+    );
+  }
+}
+
+/* Phone: the chips drop their small labels so every number stays readable
+   on one line, and the map tucks into the corner above the hotbar. */
+@media (max-width: 760px) {
+  .hud-top {
+    gap: 5px;
+  }
+
+  /* the tracker starts folded on a phone: one tidy tab, not a card over
+     the farm. Unfolding is a tap. */
+  .quest-tracker {
+    top: calc(
+      var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-unit) * 2 + 18px
+    );
+    width: 132px;
+  }
+
+  .quest-tracker:not(.opened) .quest-tracker-body {
+    display: none;
+  }
+
+  .quest-tracker:not(.opened) .quest-tracker-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .hud-cluster.player-cluster {
+    padding: 3px 8px 3px 3px;
+  }
+
+  .hud-avatar {
+    width: 32px;
+    height: 34px;
+  }
+
+  .hud-avatar-img {
+    width: 22px;
+    height: 33px;
+  }
+
+  .player-info {
+    width: 104px;
+  }
+
+  .player-info .level-label {
+    font-size: 9.5px;
+  }
+
+  .hud-cluster.farm-stats {
+    padding: 2px 4px;
+  }
+
+  .hud-cluster.farm-stats .hud-chip {
+    gap: 4px;
+    padding: 1px 7px;
+  }
+
+  .hud-chip .hud-icon {
+    width: 13px;
+    height: 13px;
+  }
+
+  .hud-chip .chip-label {
+    font-size: 7px;
+  }
+
+  .hud-chip strong {
+    font-size: 11.5px;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more-button {
+    gap: 3px;
+    padding: 0 5px;
+    font-size: 9.5px;
+    min-height: calc(var(--hud-unit) - 8px);
+  }
+
+  .hud-buttons .hud-btn .hud-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* the shortcut cap goes before any name is clipped */
+  .hud-buttons .hud-btn .keycap {
+    display: none;
+  }
+
+  .mini-map {
+    bottom: calc(var(--hud-slot) + 26px + env(safe-area-inset-bottom, 0px));
+    width: calc(2.4px * 64 + 8px);
+    height: calc(2.4px * 48 + 8px);
+  }
+
+  .quest-tracker {
+    width: 168px;
+  }
+
+  .slot-tip {
+    display: none;
+  }
+}
+
+/* Small phone: keep the nav on ONE row by dropping the labels to icons.
+   Eight names cannot share 290px without clipping, and two wrapped rows
+   pushed the bar down over the farm. Each button keeps its tooltip and
+   its spoken name, so nothing is lost but the pixels. */
+@media (max-width: 560px) {
+  .hud-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .hud-cluster.farm-stats .hud-chip.weather {
+    display: none;
+  }
+
+  .hud-cluster.farm-stats {
+    grid-template-columns: repeat(3, max-content);
+  }
+
+  .hud-cluster.hud-buttons {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more {
+    flex: 1 1 0;
+    padding: 0 3px;
+  }
+
+  /* icon-only: the label gives its space to the art */
+  .hud-buttons .hud-btn-label {
+    display: none;
+  }
+
+  .hud-buttons .hud-btn .hud-icon,
+  .hud-buttons .nav-more-button .hud-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hud-buttons > .btn.primary .hud-icon,
+  .hud-buttons > .sleep-btn .hud-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .quest-tracker {
+    width: 150px;
+  }
+
+  .mini-map {
+    width: calc(2px * 64 + 8px);
+    height: calc(2px * 48 + 8px);
+  }
+}
+
+/* Short screens: shrink the whole overlay so the farm keeps its height. */
+@media (max-height: 620px) {
+  .quest-tracker {
+    display: none;
+  }
+
+  .mini-map {
+    bottom: calc(var(--hud-slot) + 18px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ==================================================================
+   SECOND PASS
+   ------------------------------------------------------------------
+   Adds the parts the first redesign left plain: the corner map's frame
+   and legend, the tracker's count, the coin glyph and the hotbar's
+   shortage colours. Nothing here changes geometry that already worked.
+   ================================================================== */
+
+/* the coin: a gold disc drawn in CSS, so it scales with the text */
+.coin-glyph {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border: 1.5px solid #8a5f12;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #ffe89a 0%, #f3c93f 55%, #c8912a 100%);
+  box-shadow: inset 0 -1px 0 rgba(107, 74, 10, 0.5);
+  vertical-align: baseline;
+}
+
+.next-unlock strong {
+  display: inline-flex;
+  align-items: center;
+}
+
+.next-unlock .next-unlock-need {
+  font-weight: 700;
+  color: var(--hud-ink-soft);
+}
+
+/* a field price is the number to save for: weight it a little more */
+.next-unlock.is-land strong {
+  color: #8a5f12;
+}
+
+/* ------------------------------------------------- tracker count pill */
+
+/* The tracker and the corner map are positioned from the top bar's real
+   height, published as --hud-top-h by the UI. Guessing the height here is
+   what put the tracker over the Store button. */
+.quest-tracker {
+  top: calc(
+    var(--hud-pad) + env(safe-area-inset-top, 0px) + var(--hud-top-h, 96px) + 8px
+  );
+}
+
+.quest-tracker-count {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(94, 58, 23, 0.14);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--hud-ink-soft);
+  text-transform: none;
+}
+
+/* work waiting to be claimed turns gold, matching a done row */
+.quest-tracker-count.ready {
+  background: linear-gradient(180deg, #ffe89a, #f3c93f);
+  color: #6b4a0a;
+}
+
+.hud-buttons .hud-btn {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  min-height: 30px;
+}
+
+/* Eight labelled buttons need about 1200px. Under that the shortcut caps
+   are the first thing to go, then the labels shrink, so no name is ever
+   chopped and no icon is pushed out of its plate. */
+@media (max-width: 1280px) {
+  .hud-buttons .hud-btn .keycap {
+    display: none;
+  }
+
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more-button {
+    padding: 0 6px;
+    font-size: 9.5px;
+  }
+
+  .hud-buttons .hud-btn .hud-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .hud-buttons > .hud-btn,
+  .hud-buttons > .btn,
+  .hud-buttons .nav-more-button {
+    padding: 0 4px;
+    font-size: 9px;
+    gap: 3px;
+  }
+}
+
+/* ==================================================================
+   NAV ROW
+   ------------------------------------------------------------------
+   Eight labelled buttons plus Sleep cannot share a line with the stats
+   plates on a normal laptop, so the nav always owns a full-width row of
+   its own. That is what makes every name readable and keeps the icons
+   inside their plates.
+   ================================================================== */
+
+/* ==================================================================
+   TOP BAR LAYOUT
+   ------------------------------------------------------------------
+   A flex row of three plates, with the nav taking a full-width row of
+   its own underneath. Flex is used instead of grid here because the nav
+   must never be squeezed by the stats plates: a grid track could still
+   let the row overflow its container and push Store off the left edge.
+   ================================================================== */
+
+.hud .hud-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  align-content: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.hud .hud-top > .hud-cluster.player-cluster {
+  flex: 0 0 auto;
+  order: 1;
+  min-width: 0;
+}
+
+.hud .hud-top > .hud-cluster.farm-stats {
+  flex: 1 1 auto;
+  order: 2;
+  min-width: 0;
+}
+
+.hud .hud-top > .hud-cluster.level-cluster {
+  flex: 0 1 230px;
+  order: 3;
+  min-width: 0;
+}
+
+.hud .hud-top > .hud-cluster.hud-buttons {
+  flex: 1 0 100%;
+  order: 4;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The More button sits in a wrapper: without this the wrapper keeps its
+   natural width and the row is wider than the screen. */
+.hud-cluster.hud-buttons > .nav-more {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.hud-cluster.hud-buttons > .nav-more > .nav-more-button {
+  width: 100%;
+}
+
+/* Each button may shrink below its label's natural width; without this the
+   row's total width wins over the screen and the first button is pushed
+   off the left edge. */
+.hud-cluster.hud-buttons > .hud-btn,
+.hud-cluster.hud-buttons > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------ map frame */
+
+/* the frame clips the canvas to rounded corners and holds the dot */
+.mini-map-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(94, 58, 23, 0.35);
+}
+
+/* the legend is a curtain that drops below the map on hover or focus */
+.mini-map-legend {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 5px;
+  background: rgba(255, 248, 230, 0.96);
+  box-shadow: 0 -2px 6px rgba(20, 30, 10, 0.22);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--hud-ink);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+
+.mini-map:hover .mini-map-legend,
+.mini-map:focus-visible .mini-map-legend {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.mini-map-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.mini-map-swatch {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(58, 38, 16, 0.35);
+}
+
+/* the hide cross sits half over the frame, like a price tag */
+.mini-map-hide {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1.5px solid #8a5f12;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe89a, #e9c15f);
+  color: #6b4a0a;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(80, 50, 10, 0.35);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  z-index: 2;
+}
+
+.mini-map:hover .mini-map-hide,
+.mini-map:focus-within .mini-map-hide,
+.mini-map-hide:focus-visible {
+  opacity: 1;
+}
+
+.mini-map-hide:hover {
+  background: linear-gradient(180deg, #fff4b8, #ffd76a);
+}
+
+/* once hidden, a small tab in the same corner brings the map back */
+.mini-map-restore {
+  position: absolute;
+  right: calc(var(--hud-pad) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--hud-slot) + 30px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 9px;
+  border: 2px solid var(--hud-wood);
+  border-radius: 8px;
+  background: var(--hud-plate);
+  color: var(--hud-ink);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(94, 58, 23, 0.3);
+  pointer-events: auto;
+  z-index: 3;
+}
+
+.mini-map-restore:hover {
+  background: linear-gradient(180deg, #fffaf0, #f3e2bd);
+}
+
+.mini-map.hidden,
+.mini-map-restore.hidden {
+  display: none;
+}
+
+/* ------------------------------------------------------- hotbar slots */
+
+/* Eight uniform slots, centred, sized off the hud unit so the bar shrinks
+   with the screen instead of holding a desktop width. */
+.hotbar {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.hotbar .hotbar-slot {
+  flex: 0 0 auto;
+  width: calc(var(--hud-slot) * 0.92);
+  height: calc(var(--hud-slot) * 0.92);
+}
+
+/* the quantity pill warns before the stack runs dry */
+.hotbar-slot .slot-qty.low {
+  background: linear-gradient(180deg, #ffe0a0, #f5c264);
+  color: #6b4a0a;
+}
+
+.hotbar-slot .slot-qty.out {
+  background: linear-gradient(180deg, #f0b6ae, #d97f74);
+  color: #5a1a12;
+}
+
+/* a slot you cannot use fades its art, so the bar reads at a glance */
+.hotbar-slot:has(.slot-qty.out) img {
+  opacity: 0.45;
+}
+
+/* on a phone the bar keeps its eight slots but tightens the gaps */
+@media (max-width: 760px) {
+  .hotbar {
+    gap: 4px;
+  }
+
+  .mini-map-hide {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------- hotbar and map polish
+   The tool rail was a wide cream slab with three nearly invisible empty
+   slots (opacity 0.3, dashed). It read as a big dead panel across the
+   bottom of the farm. The rail now hugs its eight slots, and an empty
+   slot still looks like a slot, just dimmer. */
+
+.hud-bottom .hotbar {
+  gap: max(3px, calc(var(--hud-slot) * 0.08));
+  padding: max(3px, calc(var(--hud-slot) * 0.09));
+  width: auto;
+  max-width: min(96vw, 560px);
+  background: linear-gradient(180deg, rgba(255, 250, 236, 0.96) 0%, rgba(243, 228, 196, 0.96) 100%);
+  border: 2px solid var(--hud-wood);
+  border-radius: 12px;
+  box-shadow:
+    0 3px 0 rgba(94, 58, 23, 0.28),
+    0 8px 16px rgba(20, 30, 10, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: visible;
+}
+
+.hud-bottom .hotbar .hotbar-slot {
+  width: calc(var(--hud-slot) * 0.9);
+  height: calc(var(--hud-slot) * 0.9);
+  flex: 0 0 auto;
+}
+
+/* An empty slot: dim, but still a carved socket you can count. */
+.hud-bottom .hotbar-slot.empty {
+  opacity: 1;
+  cursor: default;
+  background: linear-gradient(180deg, rgba(214, 196, 160, 0.55) 0%, rgba(198, 176, 138, 0.6) 100%);
+  border-color: rgba(138, 90, 43, 0.35);
+  border-style: solid;
+  box-shadow:
+    inset 0 2px 3px rgba(94, 58, 23, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.hud-bottom .hotbar-slot.empty::after {
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 4px;
+  border: 1px dashed rgba(120, 82, 40, 0.32);
+}
+
+/* The hover shadow was written with a border value inside box-shadow,
+   which is invalid and threw the whole shadow away. */
+.mini-map:hover {
+  box-shadow:
+    0 4px 0 rgba(94, 58, 23, 0.35),
+    0 10px 18px rgba(20, 30, 10, 0.26);
+}
+

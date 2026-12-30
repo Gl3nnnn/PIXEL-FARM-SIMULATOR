@@ -54,6 +54,17 @@ interface TileVisual {
   ready?: Phaser.GameObjects.Text;
 }
 
+interface FireflyView {
+  core: Phaser.GameObjects.Image;
+  glow: Phaser.GameObjects.Image;
+  /** Where it loops around; re-anchored when the farmer wanders off. */
+  baseX: number;
+  baseY: number;
+  phase: number;
+  speed: number;
+  radius: number;
+}
+
 interface NpcView {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
@@ -115,6 +126,8 @@ export class GameScene extends Phaser.Scene {
   private walkTile: { x: number; y: number } | null = null;
   private walkGfx?: Phaser.GameObjects.Graphics;
   private plotDecor: Array<Phaser.GameObjects.GameObject> = [];
+  /** Price tags on locked plots: shown only when the farmer walks close. */
+  private plotLabels: Phaser.GameObjects.Text[] = [];
   private festivalDecor: Phaser.GameObjects.GameObject[] = [];
   private tileVisuals = new Map<string, TileVisual>();
   private buildingSprites = new Map<string, Phaser.GameObjects.Image>();
@@ -129,7 +142,9 @@ export class GameScene extends Phaser.Scene {
   private lastHoverKey = '';
   /** Last moment the animal bubbles and shadows were repositioned. */
   private lastBubbleSync = 0;
-  private fireflies: Phaser.GameObjects.Image[] = [];
+  /** Last moment the swarming fireflies were re-anchored near the farmer. */
+  private lastFireflyAnchor = 0;
+  private fireflies: FireflyView[] = [];
   private butterflies: Array<{ image: Phaser.GameObjects.Image; variant: number }> = [];
   private birds: Phaser.GameObjects.Image[] = [];
   private ambientFrame = 0;
@@ -140,14 +155,18 @@ export class GameScene extends Phaser.Scene {
   private lightOverlay?: Phaser.GameObjects.Rectangle;
   private ambientOverlay?: Phaser.GameObjects.Graphics;
   private vignetteOverlay?: Phaser.GameObjects.Image;
+  private playerLamp?: Phaser.GameObjects.Image;
+  private stars: Phaser.GameObjects.Image[] = [];
   private rainEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   private splashEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   private snowEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   private leafEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private pollenEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   private rainZone?: Phaser.Geom.Rectangle;
   private splashZone?: Phaser.Geom.Rectangle;
   private snowZone?: Phaser.Geom.Rectangle;
   private leafZone?: Phaser.Geom.Rectangle;
+  private pollenZone?: Phaser.Geom.Rectangle;
 
   private dragLastTile: string | null = null;
   private nightWarnedDay = -1;
@@ -215,6 +234,7 @@ export class GameScene extends Phaser.Scene {
     this.lastNpcCheck = 0;
     this.lastHoverKey = '';
     this.lastBubbleSync = 0;
+    this.lastFireflyAnchor = 0;
 
     this.buildGround();
     this.lastGroundSeason = this.state.data.season;
@@ -244,6 +264,9 @@ export class GameScene extends Phaser.Scene {
     this.lastLightUpdate = 400;
     this.updateLighting(0);
     this.applyWeather();
+    // Paint the corner map once the farm exists, then only when the feet tile
+    // changes: a whole-canvas redraw belongs on a tile step, not a frame.
+    this.refreshMiniMap(true);
 
     const save = (): void => {
       void this.saveGame();
@@ -901,6 +924,7 @@ export class GameScene extends Phaser.Scene {
   private buildLockedPlots(): void {
     this.plotDecor.forEach((obj) => obj.destroy());
     this.plotDecor = [];
+    this.plotLabels = [];
     const state = this.state.data;
     for (const plot of PLOTS) {
       const locked = plot.id >= state.unlockedPlots;
@@ -949,15 +973,19 @@ export class GameScene extends Phaser.Scene {
           fontFamily: '"Fredoka Variable", "Trebuchet MS", sans-serif',
           fontSize: '14px',
           color: '#4a3319',
-          backgroundColor: '#fff8e6',
-          padding: { x: 11, y: 7 },
+          backgroundColor: '#fdf3dc',
+          padding: { x: 12, y: 8 },
           align: 'center',
-          lineSpacing: 2
+          lineSpacing: 3
         })
         .setOrigin(0.5)
         .setDepth(700)
-        .setAlpha(0.96)
+        // Only the field you are standing near shows its price: a wall of
+        // pricetags over every locked plot hid the farm behind it.
+        .setAlpha(0)
         .setShadow(0, 2, 'rgba(74, 51, 25, 0.45)', 3, true, true);
+      label.setData('plotId', plot.id);
+      this.plotLabels.push(label);
       this.plotDecor.push(label);
     }
   }
@@ -1261,6 +1289,7 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
     this.lightOverlay?.setSize(width, height);
     this.vignetteOverlay?.setDisplaySize(width, height);
+    this.createStars();
     this.lastLightUpdate = 400;
     this.resizeWeatherZones(width, height);
   };
@@ -1277,6 +1306,9 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.leafZone) {
       this.leafZone.setTo(0, -12, width, height * 0.55);
+    }
+    if (this.pollenZone) {
+      this.pollenZone.setTo(-16, 0, width * 0.55, height);
     }
   }
 
@@ -2273,19 +2305,49 @@ export class GameScene extends Phaser.Scene {
   // ------------------------------------------------------------------ main
 
   private createLighting(): void {
-    this.ambientOverlay = this.add.graphics().setScrollFactor(0).setDepth(938);
+    this.ambientOverlay = this.add.graphics().setScrollFactor(0).setDepth(9000);
+    // One soft blue wash only — nothing else darkens the world on top of it.
     this.lightOverlay = this.add
-      .rectangle(0, 0, this.scale.width, this.scale.height, 0x0a1630, 0)
+      .rectangle(0, 0, this.scale.width, this.scale.height, 0x16294a, 0)
       .setOrigin(0)
       .setScrollFactor(0)
-      .setDepth(940);
+      .setDepth(9002);
     this.vignetteOverlay = this.add
       .image(0, 0, 'vignette')
       .setOrigin(0)
       .setScrollFactor(0)
-      .setDepth(960)
+      .setDepth(9004)
       .setDisplaySize(this.scale.width, this.scale.height)
-      .setAlpha(0.9);
+      .setAlpha(0.4);
+    this.createStars();
+    // A pale moonlight pool keeps the farmer readable after dark.
+    this.playerLamp = this.add
+      .image(0, 0, 'moon_lamp')
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(9003)
+      .setAlpha(0);
+  }
+
+  private createStars(): void {
+    this.stars.forEach((star) => star.destroy());
+    this.stars = [];
+    for (let i = 0; i < 34; i++) {
+      const star = this.add
+        .image((i * 137 + 53) % Math.max(1, this.scale.width), ((i * 97 + 31) % Math.max(1, Math.round(this.scale.height * 0.45))) + 4, 'star')
+        .setScrollFactor(0)
+        .setDepth(9001)
+        .setAlpha(0)
+        .setScale(1 + (i % 3) * 0.4);
+      this.tweens.add({
+        targets: star,
+        alpha: { from: 0.12, to: 0.5 + (i % 4) * 0.1 },
+        duration: 1500 + (i % 7) * 320,
+        yoyo: true,
+        repeat: -1,
+        delay: (i * 211) % 2400
+      });
+      this.stars.push(star);
+    }
   }
 
   private updateLighting(delta: number): void {
@@ -2301,52 +2363,65 @@ export class GameScene extends Phaser.Scene {
     else night = Math.min(1, 0.75 + (minute - 1140) / 120);
 
     const weather = this.state.data.weather;
-    const weatherDark = weather === 'storm' ? 0.2 : weather === 'rain' ? 0.13 : weather === 'fog' ? 0.12 : weather === 'snow' ? 0.06 : weather === 'wind' ? 0.04 : weather === 'cloudy' ? 0.07 : 0;
-    let overlayColor = 0x08142e;
-    let overlayAlpha = Math.max(night * 0.5, weatherDark);
+    const weatherDark = weather === 'storm' ? 0.11 : weather === 'rain' ? 0.07 : weather === 'fog' ? 0.06 : weather === 'snow' ? 0.03 : weather === 'wind' ? 0.02 : weather === 'cloudy' ? 0.04 : 0;
+    // Night is a moonlit blue, never a black curtain: 0.26 was too weak - a
+    // 9:31 PM field still read as bright green daytime, so the farm never
+    // looked like evening. 0.42 keeps every tile and fence legible while the
+    // hue clearly shifts to moonlight.
+    let overlayColor = 0x14233f;
+    let overlayAlpha = Math.max(night * 0.42, weatherDark);
     if (minute >= 330 && minute < 470) {
       // Golden dawn wash as the sun comes up.
       overlayColor = 0xffb57a;
-      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 400) / 70) * 0.14);
+      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 400) / 70) * 0.1);
     } else if (minute >= 470 && minute < 990) {
       // Faint warm grade at midday, kept subtle so it never washes the farm out.
       overlayColor = 0xffe9b0;
-      overlayAlpha = Math.max(weatherDark, 0.02);
+      overlayAlpha = Math.max(weatherDark, 0.015);
     }
     if (minute >= 990 && minute < 1150) {
-      overlayColor = 0xff8f4d;
-      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 1070) / 80) * 0.22);
+      overlayColor = 0xff9a5c;
+      overlayAlpha = Math.max(overlayAlpha, (1 - Math.abs(minute - 1070) / 80) * 0.14);
     }
     if (this.lightOverlay) this.lightOverlay.setFillStyle(overlayColor, overlayAlpha);
-    // The soft edge darkens a touch at night for a cosy, cinematic feel.
-    this.vignetteOverlay?.setAlpha(0.82 + night * 0.18);
+    // Light touch at the edges; the corners only sink slightly after dark.
+    this.vignetteOverlay?.setAlpha(0.34 + night * 0.1);
 
     if (this.ambientOverlay) {
-      const top = minute < 450 ? 0x2e5a8c : minute < 1020 ? 0x9fd8e8 : minute < 1150 ? 0x55608e : 0x07142e;
-      const bottom = minute < 450 ? 0xffc98a : minute < 1020 ? 0xe8f5d8 : minute < 1150 ? 0xff9a62 : 0x122846;
-      const topAlpha = minute < 450 ? 0.18 : minute < 1020 ? 0.02 : minute < 1150 ? 0.16 : 0.36;
-      const bottomAlpha = minute < 450 ? 0.15 : minute < 1020 ? 0.015 : minute < 1150 ? 0.18 : 0.22;
+      // Moonlit sky above, cool shadow below — both faint enough to keep colour alive.
+      const top = minute < 450 ? 0x4d7fb8 : minute < 1020 ? 0x9fd8e8 : minute < 1150 ? 0x5a67a0 : 0x35528c;
+      const bottom = minute < 450 ? 0xffd0a0 : minute < 1020 ? 0xe8f5d8 : minute < 1150 ? 0xffab74 : 0x0f1c36;
+      const topAlpha = minute < 450 ? 0.1 : minute < 1020 ? 0.015 : minute < 1150 ? 0.09 : 0.18;
+      const bottomAlpha = minute < 450 ? 0.08 : minute < 1020 ? 0.01 : minute < 1150 ? 0.1 : 0.14;
       this.ambientOverlay.clear();
       this.ambientOverlay.fillGradientStyle(
         top,
         top,
         bottom,
         bottom,
-        topAlpha + weatherDark * 0.55,
-        topAlpha + weatherDark * 0.55,
-        bottomAlpha + weatherDark * 0.55,
-        bottomAlpha + weatherDark * 0.55
+        topAlpha + weatherDark * 0.3,
+        topAlpha + weatherDark * 0.3,
+        bottomAlpha + weatherDark * 0.3,
+        bottomAlpha + weatherDark * 0.3
       );
       this.ambientOverlay.fillRect(0, 0, this.scale.width, this.scale.height);
     }
 
-    const glowAlpha = Math.min(1, Math.max(0, night * 1.15 + weatherDark * 0.25));
+    // Lamp and window light, plus a soft halo around the farmer.
+    const glowAlpha = Math.min(1, Math.max(0, night * 0.9 + weatherDark * 0.15));
     const time = this.time.now;
     for (const source of this.lightSources) {
       const flicker = 0.88 + Math.sin(time * 0.0017 + source.phase) * 0.08 + Math.sin(time * 0.0041 + source.phase * 2) * 0.04;
       source.image.setAlpha(glowAlpha * source.strength * flicker);
     }
-    for (const firefly of this.fireflies) firefly.setVisible(night > 0.32 && weather !== 'storm');
+    if (this.playerLamp) {
+      const pulse = 0.94 + Math.sin(time * 0.0013) * 0.06;
+      this.playerLamp.setAlpha(night * 1.0 * pulse);
+      this.playerLamp.setVisible(night > 0.05);
+      this.playerLamp.setPosition(this.player.x, this.player.y - 16);
+      this.playerLamp.setScale(0.72 + night * 0.22);
+    }
+    for (const star of this.stars) star.setVisible(night > 0.35);
 
     // The soundtrack follows the season, the clock and the sky.
     audio.setMood(moodFor(String(this.state.data.season), minute, weather));
@@ -2430,6 +2505,22 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(897);
     this.leafEmitter.stop();
+
+    this.pollenZone = new Phaser.Geom.Rectangle(-16, 0, this.scale.width * 0.55, this.scale.height);
+    this.pollenEmitter = this.add
+      .particles(0, 0, 'pollen', {
+        emitZone: { type: 'random', source: randomRectSource(this.pollenZone) },
+        lifespan: 9000,
+        speedX: { min: 10, max: 26 },
+        speedY: { min: -12, max: 8 },
+        quantity: 1,
+        frequency: 320,
+        scale: { min: 0.7, max: 1.5 },
+        alpha: { start: 0, end: 0.55 },
+        blendMode: Phaser.BlendModes.ADD
+      })
+      .setScrollFactor(0)
+      .setDepth(896);
 
     this.createWeatherPuddles();
     this.createFogAndWind();
@@ -2831,6 +2922,12 @@ export class GameScene extends Phaser.Scene {
     }
     if (w === 'snow') this.snowEmitter.frequency = 26;
     else this.snowEmitter.frequency = 70;
+    if (this.pollenEmitter) {
+      const pollen = season !== 'winter' && !rainy;
+      if (pollen) this.pollenEmitter.start();
+      else this.pollenEmitter.stop();
+      this.pollenEmitter.frequency = w === 'wind' ? 120 : 320;
+    }
     for (const puddle of this.weatherPuddles) {
       puddle.setAlpha(rainy ? 0.82 : 0);
     }
@@ -2869,11 +2966,135 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * How many fireflies should be out right now. They rise at dusk, hold through
+   * the evening and thin away in the small hours, which is when real ones do it.
+   */
+  private fireflyAmount(minute: number, weather: string): number {
+    if (weather === 'storm') return 0;
+    let amount: number;
+    if (minute >= 1020 && minute < 1110) {
+      amount = (minute - 1020) / 90;
+    } else if (minute >= 1110 && minute < 1350) {
+      amount = 1;
+    } else if (minute >= 1350) {
+      amount = Math.max(0, 1 - (minute - 1350) / 240);
+    } else {
+      amount = minute < 240 ? 0.5 * (1 - minute / 240) : 0;
+    }
+    // Damp air keeps them low and few.
+    return weather === 'rain' ? amount * 0.35 : amount;
+  }
+
+  /** A free patch of ground near the farmer for one firefly to loop around. */
+  private pickFireflySpot(home: { x: number; y: number }): { x: number; y: number } | null {
+    const spread = TILE * 7;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const x = clamp(home.x + Phaser.Math.Between(-spread, spread), TILE * 1.5, (WORLD_W - 2) * TILE);
+      const y = clamp(home.y + Phaser.Math.Between(-spread, spread), TILE * 1.5, (WORLD_H - 2) * TILE);
+      const tx = Math.floor(x / TILE);
+      const ty = Math.floor(y / TILE);
+      if (isWaterTile(tx, ty) || isObstacleTile(tx, ty) || isFenceTile(tx, ty)) continue;
+      return { x, y };
+    }
+    return null;
+  }
+
+  /**
+   * Drives every firefly: slow looping flight near the farmer, each one blinking
+   * on its own rhythm so the swarm never pulses in time.
+   */
+  private updateFireflies(time: number): void {
+    const amount = this.fireflyAmount(this.state.data.minute, String(this.state.data.weather));
+    if (amount <= 0.01) {
+      for (const fly of this.fireflies) {
+        if (fly.core.visible) {
+          fly.core.setVisible(false);
+          fly.glow.setVisible(false);
+        }
+      }
+      return;
+    }
+
+    // Keep the swarm in sight without measuring the distance every frame.
+    if (time - this.lastFireflyAnchor > 2500) {
+      this.lastFireflyAnchor = time;
+      for (const fly of this.fireflies) {
+        if (Phaser.Math.Distance.Between(fly.baseX, fly.baseY, this.player.x, this.player.y) > TILE * 12) {
+          const spot = this.pickFireflySpot(this.player);
+          if (spot) {
+            fly.baseX = spot.x;
+            fly.baseY = spot.y;
+          }
+        }
+      }
+    }
+
+    const seconds = time * 0.001;
+    for (const fly of this.fireflies) {
+      const wobble = seconds * fly.speed + fly.phase;
+      const x = fly.baseX + Math.cos(wobble) * fly.radius;
+      const y = fly.baseY + Math.sin(wobble * 1.37) * fly.radius * 0.55 - 6;
+      const blink = 0.5 + 0.5 * Math.sin(seconds * (0.8 + fly.speed) + fly.phase * 2);
+      fly.core.setPosition(x, y).setAlpha(amount * (0.22 + blink * 0.78)).setVisible(true);
+      fly.glow.setPosition(x, y).setAlpha(amount * (0.12 + blink * 0.46)).setVisible(true);
+    }
+  }
+
+  /**
+   * Sends each butterfly wandering to a fresh patch of grass, so the meadow has
+   * traffic instead of butterflies hovering on one spot. Each one retargets as
+   * soon as it lands, giving a slow, restless drift.
+   */
+  private startButterflyDrift(): void {
+    for (const butterfly of this.butterflies) {
+      const glide = (): void => {
+        if (!butterfly.image.active) return;
+        if (this.state.paused) {
+          this.time.delayedCall(400, glide);
+          return;
+        }
+        const image = butterfly.image;
+        let targetX = image.x;
+        let targetY = image.y;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const tryX = clamp(image.x + Phaser.Math.Between(-110, 110), TILE * 2, (WORLD_W - 2) * TILE);
+          const tryY = clamp(image.y + Phaser.Math.Between(-70, 70), TILE * 2, (WORLD_H - 2) * TILE);
+          if (!isWaterTile(Math.floor(tryX / TILE), Math.floor(tryY / TILE))) {
+            targetX = tryX;
+            targetY = tryY;
+            break;
+          }
+        }
+        image.setFlipX(targetX < image.x);
+        const distance = Phaser.Math.Distance.Between(image.x, image.y, targetX, targetY);
+        this.tweens.add({
+          targets: image,
+          x: targetX,
+          y: targetY,
+          duration: 1400 + distance * 14,
+          ease: 'Sine.inOut',
+          onUpdate: () => image.setDepth(image.y + 3),
+          onComplete: () => {
+            if (this.state.paused) {
+              this.time.delayedCall(500, glide);
+              return;
+            }
+            this.time.delayedCall(Phaser.Math.Between(200, 1400), glide);
+          }
+        });
+      };
+      this.time.delayedCall(Phaser.Math.Between(0, 1800), glide);
+    }
+  }
+
   private createAmbientWildlife(): void {
-    this.tweens.killTweensOf(this.fireflies);
     this.tweens.killTweensOf(this.butterflies.map((butterfly) => butterfly.image));
     this.tweens.killTweensOf(this.birds);
-    this.fireflies.forEach((firefly) => firefly.destroy());
+    this.fireflies.forEach((fly) => {
+      fly.core.destroy();
+      fly.glow.destroy();
+    });
     this.butterflies.forEach((butterfly) => butterfly.image.destroy());
     this.birds.forEach((bird) => bird.destroy());
     this.fireflies = [];
@@ -2881,32 +3102,37 @@ export class GameScene extends Phaser.Scene {
     this.birds = [];
     const season = this.state.data.season;
 
-    for (let i = 0; i < 16; i++) {
-      const x = TILE * 2 + ((i * 4051 + 97) % (WORLD_W * TILE - TILE * 4));
-      const y = TILE * 3 + ((i * 2711 + 173) % (WORLD_H * TILE - TILE * 6));
-      if (isWaterTile(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
-      const firefly = this.add
-        .image(x, y, 'firefly')
-        .setScale(1.3 + (i % 3) * 0.35)
+    // Fireflies gather near the farmer, so dusk always has something to watch.
+    const home = { x: this.player.x, y: this.player.y };
+    for (let i = 0; i < 18; i++) {
+      const spot = this.pickFireflySpot(home);
+      if (!spot) continue;
+      const glow = this.add
+        .image(spot.x, spot.y, 'firefly_halo')
+        .setScale(0.5 + (i % 4) * 0.1)
+        .setAlpha(0)
+        .setDepth(943)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setVisible(false);
+      const core = this.add
+        .image(spot.x, spot.y, 'firefly')
+        .setScale(1.2 + (i % 3) * 0.3)
         .setAlpha(0)
         .setDepth(944)
         .setVisible(false);
-      this.tweens.add({
-        targets: firefly,
-        alpha: { from: 0, to: 0.52 + (i % 5) * 0.08 },
-        x: x + (i % 2 === 0 ? 14 : -14),
-        y: y - 9 - (i % 4) * 3,
-        duration: 1700 + (i % 6) * 270,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.inOut',
-        delay: (i * 173) % 2200
+      this.fireflies.push({
+        core,
+        glow,
+        baseX: spot.x,
+        baseY: spot.y,
+        phase: (i * 1.71) % (Math.PI * 2),
+        speed: 0.55 + (i % 5) * 0.13,
+        radius: 9 + (i % 4) * 7
       });
-      this.fireflies.push(firefly);
     }
 
-    if (season === 'spring' || season === 'summer') {
-      for (let i = 0; i < 6; i++) {
+    if (season !== 'winter') {
+      for (let i = 0; i < 9; i++) {
         const x = TILE * 3 + ((i * 3301 + 211) % (WORLD_W * TILE - TILE * 6));
         const y = TILE * 4 + ((i * 4127 + 89) % (WORLD_H * TILE - TILE * 8));
         if (isWaterTile(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
@@ -2914,15 +3140,15 @@ export class GameScene extends Phaser.Scene {
         const image = this.add.image(x, y, `butterfly_${variant}_0`).setScale(1.4).setDepth(y + 3);
         this.tweens.add({
           targets: image,
-          x: x + (i % 2 === 0 ? 42 : -38),
-          y: y + (i % 3 === 0 ? -26 : 20),
-          duration: 2600 + i * 410,
+          y: y - 5,
+          duration: 700 + (i % 4) * 120,
           yoyo: true,
           repeat: -1,
           ease: 'Sine.inOut'
         });
         this.butterflies.push({ image, variant });
       }
+      this.startButterflyDrift();
     }
 
     if (season !== 'winter') {
@@ -2959,9 +3185,55 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Fades each locked plot's price tag in only when the farmer is close.
+   * Runs every frame but only touches labels whose target alpha changed, so
+   * it costs a distance check per plot and nothing else.
+   *
+   * The distance is measured to the nearest edge of the plot, not its centre:
+   * standing at a gate should show the price straight away, even on a field
+   * several tiles wide.
+   */
+  private updatePlotLabels(): void {
+    if (this.plotLabels.length === 0 || !this.player) return;
+    const feet = worldToTile(this.player.x, this.player.y);
+    for (const label of this.plotLabels) {
+      const plot = PLOTS.find((p) => p.id === label.getData('plotId'));
+      if (!plot) continue;
+      const dx = Math.max(plot.x - feet.x, 0, feet.x - (plot.x + plot.w - 1));
+      const dy = Math.max(plot.y - feet.y, 0, feet.y - (plot.y + plot.h - 1));
+      const near = Math.max(dx, dy) <= 3;
+      const target = near ? 0.96 : 0;
+      if (Math.abs(label.alpha - target) < 0.01) continue;
+      this.tweens.add({
+        targets: label,
+        alpha: target,
+        duration: 160,
+        ease: 'Sine.out'
+      });
+    }
+  }
+
+  /**
+   * Pushes the farmer's tile to the corner map. Throttled to tile changes so
+   * the canvas is not repainted while walking across a single tile, and the
+   * dot never jitters between pixels.
+   */
+  private lastMiniTile = { x: -1, y: -1 };
+
+  private refreshMiniMap(force = false): void {
+    if (!this.ui || !this.player) return;
+    const feet = worldToTile(this.player.x, this.player.y);
+    if (!force && feet.x === this.lastMiniTile.x && feet.y === this.lastMiniTile.y) return;
+    this.lastMiniTile = feet;
+    this.ui.refreshMiniMap(feet.x, feet.y);
+  }
+
   update(_time: number, delta: number): void {
     if (!this.player) return;
     const dt = Math.min(delta, 80) / 1000;
+    this.updatePlotLabels();
+    this.refreshMiniMap();
 
     if (!this.state.paused && !this.sleeping) {
       const boots = this.state.data.upgrades.boots ?? 0;
@@ -3052,6 +3324,7 @@ export class GameScene extends Phaser.Scene {
       this.ui.notify('It is getting late. Remember to sleep soon.', 'info');
     }
     this.updateLighting(delta);
+    this.updateFireflies(_time);
     this.updateAnimalBubbles(_time);
     this.updateHoverFromPointer();
   }

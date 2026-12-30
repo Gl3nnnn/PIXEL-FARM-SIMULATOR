@@ -33,19 +33,29 @@
   --hud-ink: #4a3319;
   --hud-ink-soft: #a1864f;
   --hud-slot: 46px;
+  /* The plates hug their content; only the level plate is a fixed width,
+     so its two bars stay the same length as the numbers grow. */
+  --hud-level-w: 224px;
 }
 
 /* ------------------------------------------------------------ top bar */
 
+/* A fixed three-track grid, not a wrapping flex row: coins/date sit in
+track 1, the level block in track 2, and the nav buttons take whatever
+is left. Because the tracks are fixed, a clock or coin count changing
+cannot nudge its neighbours, and the buttons can never run past the
+right edge. */
 .hud-top {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  /* stretch, not start: the plates share one height, so the bar reads as a
+     single strip instead of two boxes of different sizes. */
+  align-items: stretch;
+  justify-content: stretch;
   gap: 8px;
   padding: calc(var(--hud-pad) + env(safe-area-inset-top, 0px))
     calc(var(--hud-pad) + env(safe-area-inset-right, 0px)) var(--hud-pad)
@@ -60,6 +70,7 @@
   gap: 0;
   padding: 4px 6px;
   min-height: var(--hud-unit);
+  min-width: 0;
   border: 2px solid var(--hud-trim);
   border-radius: var(--hud-radius);
   background: var(--hud-cream);
@@ -74,11 +85,16 @@
 
 /* ------------------------------------------------- coins · date · time */
 
+/* Four fixed columns, so a longer coin count or a wider hour can never
+push its neighbours sideways. */
 .hud-cluster.farm-stats {
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
   align-items: stretch;
+  justify-content: start;
   gap: 0;
+  width: max-content;
+  max-width: 100%;
   padding: 3px 4px;
   min-width: 0;
 }
@@ -92,6 +108,7 @@
   gap: 0;
   flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
   padding: 2px 9px;
   border: 0;
   border-right: 1px solid rgba(122, 82, 48, 0.22);
@@ -116,6 +133,12 @@
   text-shadow: none;
 }
 
+/* The clock is the one value that changes every tick: give it a fixed
+   cell so "9:05 AM" and "10:58 AM" occupy the same space. */
+.hud-cluster.farm-stats .hud-chip.clock strong {
+  min-width: 8ch;
+}
+
 .hud-cluster.farm-stats .hud-chip strong,
 .hud-cluster.farm-stats .hud-chip.coins strong {
   font-size: 13px;
@@ -129,13 +152,13 @@
 /* ------------------------------------------------- level · xp · energy */
 
 .hud-cluster.level-cluster {
-  flex: 1 1 150px;
+  flex: none;
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  width: auto;
-  max-width: 240px;
-  min-width: 120px;
+  width: var(--hud-level-w);
+  max-width: 100%;
+  min-width: 0;
   padding: 4px 10px;
   align-items: stretch;
 }
@@ -270,14 +293,28 @@
 /* ---------------------------------------------------------- nav buttons */
 
 .hud-cluster.hud-buttons {
-  flex: 0 0 auto;
+  grid-column: 3;
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   align-items: stretch;
-  justify-content: flex-end;
+  justify-content: stretch;
   gap: 4px;
-  padding: 4px;
+  /* an earlier layer capped this strip at min(640px, 68vw), which left the
+     nav floating narrow with dead space beside it - the whole bug. */
+  width: 100%;
+  max-width: none;
+  /* room for the badges, which float just outside the buttons */
+  padding: 8px 8px 4px;
   min-width: 0;
   pointer-events: auto;
+  /* an old layer made this strip a scroll container, which clipped every
+     badge at the plate edge. Nothing should scroll here: the buttons fit. */
+  overflow: visible;
+}
+
+/* the buttons may shrink but must never spill past the plate */
+.hud-cluster.hud-buttons > * {
+  max-width: 100%;
 }
 
 /* one button size for all of them, so labels and badges line up */
@@ -289,7 +326,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: calc(var(--hud-unit) - 8px);
   padding: 0 10px;
   border: 2px solid rgba(122, 82, 48, 0.55);
@@ -306,6 +344,15 @@
   white-space: nowrap;
   overflow: hidden;
   transform: none;
+}
+
+/* The eight buttons share the plate's width evenly at every size, so the
+   strip reads as one toolbar instead of left-packed buttons with a gap. */
+.hud-buttons > .hud-btn,
+.hud-buttons > .btn,
+.hud-buttons .nav-more {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .hud-buttons > .hud-btn:hover:not(:disabled),
@@ -385,18 +432,30 @@
   background: linear-gradient(180deg, #ffe79a 0%, #e4b455 100%);
 }
 
-/* badges ride the top-right corner of their button, never the label */
+/* badges ride the top-right corner of their button, never the label. They
+   float above the button edge, so the button reserves the corner instead of
+   letting the badge sit on top of the shortcut cap. */
 .hud-buttons .reminder-badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: -6px;
+  right: -6px;
   margin: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* a button carrying a live badge must not clip it: the badge rides the
+   outer corner, clear of the label and the shortcut cap */
+.hud-buttons .hud-btn:has(.reminder-badge:not(.hidden)),
+.hud-buttons .nav-more-button:has(.reminder-badge:not(.hidden)) {
+  overflow: visible;
 }
 
 .hud-buttons .nav-more {
   position: relative;
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: stretch;
 }
 
@@ -560,31 +619,74 @@
 
 /* --------------------------------------------------------- breakpoints */
 
-/* Tablet: the nav drops to its own full-width row, so eight buttons
-   share the width evenly instead of squeezing the chips. */
-@media (max-width: 1100px) {
+/* Tablet and small laptop: the nav drops to its own full-width row, so
+   eight buttons share the width evenly instead of squeezing the chips.
+   The threshold is deliberately high: below it the single row could not
+   hold every button plus its badge, and Sleep was the one that fell off. */
+@media (max-width: 1440px) {
   :root {
     --hud-pad: 8px;
     --hud-unit: 32px;
     --hud-slot: 42px;
   }
 
+  /* Two tracks on top, and the nav gets its own row underneath. The stats
+     plate hugs its chips and the level plate fills the rest of the row, so
+     there is never a hole between them. */
   .hud-top {
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto auto;
     gap: 6px;
   }
 
-  .hud-cluster.farm-stats {
-    flex: 1 1 auto;
+  .hud-cluster.level-cluster {
+    width: auto;
+    min-width: 0;
+    /* one line: level, xp, energy, next unlock — so the row fills with
+       content instead of a stretched empty bar */
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px;
   }
 
-  .hud-cluster.level-cluster {
-    flex: 0 1 200px;
-    max-width: 200px;
+  .level-cluster .level-top {
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-width: 76px;
+  }
+
+  .level-cluster .level-label {
+    white-space: nowrap;
+  }
+
+  .level-cluster .level-bar {
+    flex: 1 1 90px;
+    min-width: 60px;
+    width: 90px;
+  }
+
+  .level-cluster .energy-chip {
+    flex: 0 1 auto;
+    min-width: 110px;
+  }
+
+  .level-cluster .energy-chip .energy-bar {
+    flex: 1 1 40px;
+    min-width: 30px;
+  }
+
+  .level-cluster .next-unlock {
+    flex: 1 1 120px;
+    min-width: 0;
   }
 
   .hud-cluster.hud-buttons {
-    flex: 1 1 100%;
-    order: 4;
+    grid-column: 1 / -1;
+    grid-row: 2;
     justify-content: stretch;
     gap: 4px;
   }
@@ -604,8 +706,8 @@
 
   .hud-buttons > .hud-btn,
   .hud-buttons > .btn {
-    padding: 0 4px;
-    font-size: 10px;
+    padding: 0 6px;
+    font-size: 10.5px;
   }
 
   /* the shortcut cap is the first thing to give way */
@@ -644,6 +746,12 @@
     gap: 5px;
   }
 
+  /* keep the same two-row shape: stats beside level, nav beneath */
+  .hud-cluster.hud-buttons {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
   .hud-cluster {
     padding: 3px 5px;
     box-shadow:
@@ -664,9 +772,40 @@
   }
 
   .hud-cluster.level-cluster {
-    flex: 0 1 150px;
-    min-width: 104px;
     padding: 3px 8px;
+    /* a phone has no room for one line: stack level, energy and the teaser */
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .level-cluster .level-top {
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .level-cluster .level-bar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .level-cluster .energy-chip {
+    min-width: 0;
+  }
+
+  .level-cluster .energy-chip .energy-bar {
+    min-width: 20px;
+  }
+
+  .level-cluster .next-unlock {
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
   .level-cluster .level-label {
@@ -692,10 +831,11 @@
 }
 
 /* Small phone: drop the weather chip and the level word, so the bar keeps
-   one row and nothing overlaps the farm. */
+   one row and nothing overlaps the farm. The stats plate then has three
+   chips, so its grid drops a column to keep them evenly spread. */
 @media (max-width: 520px) {
-  :root {
-    --hud-slot: 34px;
+  .hud-cluster.farm-stats {
+    grid-template-columns: 0.85fr 1.5fr 1fr;
   }
 
   .hud-cluster.farm-stats .hud-chip.weather {
@@ -707,8 +847,11 @@
   }
 
   .hud-cluster.level-cluster {
-    flex: 0 1 118px;
-    min-width: 96px;
+    padding: 3px 7px;
+  }
+
+  .hud-cluster.farm-stats .hud-chip.clock strong {
+    min-width: 7ch;
   }
 
   .level-cluster .level-top {
@@ -763,6 +906,12 @@
   /* Sleep spans the row it lands on, so it stays an obvious full-day action */
   .hud-buttons > .btn.primary {
     flex: 1 1 100%;
+  }
+
+  /* the badge would hang over the row above it here */
+  .hud-buttons .reminder-badge {
+    top: -4px;
+    right: -4px;
   }
 
   .hud-btn .hud-btn-label {
